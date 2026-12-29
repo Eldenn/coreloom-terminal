@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Coreloom Terminal</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <header>
+      <h1>Coreloom Terminal</h1>
+      <form id="create">
+        <label for="name" data-text="name"></label>
+        <input id="name" name="name" required maxlength="60" autocomplete="off" />
+        <button type="submit" data-text="create"></button>
+      </form>
+    </header>
+    <nav data-label="spaces"><ul id="spaces"></ul></nav>
+    <p id="status" role="status"></p>
+    <main id="terminal" data-label="terminal"></main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

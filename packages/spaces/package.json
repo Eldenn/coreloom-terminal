@@ -1,0 +1,20 @@
+{
+  "name": "@coreloom-terminal/spaces",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "check:e2b": "node --env-file-if-exists=../../.env src/check.ts",
+    "check-types": "tsc",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "e2b": "2.64.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "typescript": "6.0.3",
+    "vitest": "4.1.9"
+  }
+}
