@@ -12,6 +12,14 @@ const STATUS = {
   not_git: 422,
   platform_unreachable: 502,
   platform_busy: 503,
+  space_busy: 409,
+  // With the number in `details`.
+  spaces_limit: 409,
+  // With what was not pushed in `details`.
+  space_unpushed: 409,
+  space_unchecked: 409,
+  e2b_unavailable: 502,
+  spaces_unavailable: 503,
 } as const
 
 export type RefusalCode = keyof typeof STATUS
@@ -20,12 +28,20 @@ export type RefusalCode = keyof typeof STATUS
 export class Refusal extends Exception {
   readonly reason: RefusalCode
 
-  constructor(reason: RefusalCode, message: string, options?: ErrorOptions) {
+  readonly details: object | undefined
+
+  constructor(
+    reason: RefusalCode,
+    message: string,
+    { details, ...options }: ErrorOptions & { details?: object } = {},
+  ) {
     super(message, { ...options, status: STATUS[reason] })
     this.reason = reason
+    this.details = details
   }
 
   handle(error: this, { response }: HttpContext) {
-    response.status(error.status).send({ code: error.reason, message: error.message })
+    const { status, reason: code, message, details } = error
+    response.status(status).send({ code, message, ...(details && { details }) })
   }
 }

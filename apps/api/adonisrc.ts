@@ -11,6 +11,7 @@ export default defineConfig({
     () => import('@adonisjs/auth/auth_provider'),
     () => import('@coreloom-auth/adonis/provider'),
     () => import('@adonisjs/static/static_provider'),
+    () => import('./providers/spaces_provider.js'),
   ],
 
   preloads: [() => import('#start/routes'), () => import('#start/kernel')],

@@ -72,7 +72,7 @@ pnpm dev                                  # http://localhost:5175
 
 | Command | What it does |
 | --- | --- |
-| `pnpm lint`, `pnpm check-types`, `pnpm test`, `pnpm build` | The usual checks. The tests need tmux and `pnpm db:up` |
+| `pnpm lint`, `pnpm check-types`, `pnpm test`, `pnpm build` | The usual checks. The tests need tmux, git and `pnpm db:up` |
 | `pnpm db:up` | PostgreSQL in Docker, on port 5435 |
 | `pnpm build && pnpm test:e2e` | The trial and the app in a browser, on terminals of this machine instead of E2B, and with a stand-in for Coreloom Auth |
 | `pnpm check:e2b` | The spaces, on your real E2B |

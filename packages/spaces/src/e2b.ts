@@ -1,6 +1,9 @@
 // The spaces are the sandboxes of E2B, on this machine. No other file knows about E2B.
+import { setTimeout as sleep } from 'node:timers/promises'
 import {
+  AuthenticationError,
   type BuildOptions,
+  CommandExitError,
   type ConnectionOpts,
   NotFoundError,
   Sandbox,
@@ -11,10 +14,19 @@ import {
   Template,
   type TemplateClass,
 } from 'e2b'
-import { type Attachment, type Place, type Space, UnknownSpace, type Watcher } from './place.ts'
+import {
+  type Attachment,
+  CommandFailed,
+  type Place,
+  PlaceError,
+  type Space,
+  UnknownSpace,
+  type Watcher,
+} from './place.ts'
 import { attachCommand } from './session.ts'
 import {
   BASE,
+  HOME,
   RESOURCES,
   ROOT_COMMANDS,
   TEMPLATE_NAME,
@@ -37,6 +49,12 @@ export const PRIVATE_NETWORKS = [
   '172.16.0.0/12',
   '192.168.0.0/16',
 ]
+
+/** Other apps use the same E2B: it can be full before the limit of Terminal is reached. */
+/** E2B says that a space is paused a few seconds before its memory is free again. */
+const MEMORY_TRIES = 40
+const MEMORY_WAIT = 500
+const NO_MEMORY = /cannot allocate|failed to place sandbox/i
 
 export type E2bSettings = { apiKey: string; apiUrl?: string; sandboxUrl?: string }
 
@@ -64,12 +82,23 @@ type Pty = {
   kill(pid: number): Promise<boolean>
 }
 
+type Commands = {
+  run(
+    command: string,
+    options: { cwd: string; timeoutMs: number; envs: Record<string, string> },
+  ): Promise<{ stdout: string }>
+}
+type Files = { write(path: string, content: string): Promise<unknown> }
+
 type Build = Omit<BuildOptions, 'alias'>
 
 /** The parts of E2B in use, so that the tests can stand in for them. */
 export type E2b = {
   create(template: string, options: SandboxOpts): Promise<{ sandboxId: string }>
-  connect(id: string, options: SandboxConnectOpts): Promise<{ pty: Pty }>
+  connect(
+    id: string,
+    options: SandboxConnectOpts,
+  ): Promise<{ pty: Pty; commands: Commands; files: Files }>
   list(options: SandboxListOpts): Pages<SandboxState>
   getInfo(id: string, options: ConnectionOpts): Promise<SandboxState>
   setTimeout(id: string, timeoutMs: number, options: ConnectionOpts): Promise<void>
@@ -104,6 +133,8 @@ export class E2bPlace implements Place {
   readonly #program: string
   readonly #e2b: E2b
   readonly #now: () => number
+  readonly #wait: (duration: number) => Promise<unknown>
+  #preparing: Promise<void> | undefined
 
   constructor(
     settings: E2bSettings,
@@ -111,15 +142,30 @@ export class E2bPlace implements Place {
       program = 'claude',
       e2b = E2B,
       now = Date.now,
-    }: { program?: string; e2b?: E2b; now?: () => number } = {},
+      wait = sleep,
+    }: {
+      program?: string
+      e2b?: E2b
+      now?: () => number
+      wait?: (duration: number) => Promise<unknown>
+    } = {},
   ) {
     this.#connection = settings
     this.#program = program
     this.#e2b = e2b
     this.#now = now
+    this.#wait = wait
   }
 
-  async prepare(onLog: (line: string) => void): Promise<void> {
+  /** One build for everyone who waits for it. */
+  prepare(onLog: (line: string) => void): Promise<void> {
+    this.#preparing ??= this.#build(onLog).finally(() => {
+      this.#preparing = undefined
+    })
+    return this.#preparing
+  }
+
+  async #build(onLog: (line: string) => void): Promise<void> {
     if (await this.#isBuilt()) return
     const template = Template()
       .fromImage(BASE)
@@ -134,7 +180,8 @@ export class E2bPlace implements Place {
 
   /** A name exists as soon as its build starts, even when that build failed. */
   async #isBuilt(): Promise<boolean> {
-    if (!(await this.#e2b.templateExists(TEMPLATE_NAME, this.#connection))) return false
+    const exists = this.#e2b.templateExists(TEMPLATE_NAME, this.#connection)
+    if (!(await exists.catch(explain))) return false
     const pages = this.#e2b.listTemplates(this.#connection)
     while (pages.hasNext) {
       for (const { names, buildStatus } of await pages.nextItems()) {
@@ -153,20 +200,24 @@ export class E2bPlace implements Place {
       query: { metadata: OWNER, state: ['running', 'paused'] },
     })
     const spaces: Space[] = []
-    while (pages.hasNext) spaces.push(...(await pages.nextItems()).map(spaceOf))
+    while (pages.hasNext) {
+      spaces.push(...(await pages.nextItems().catch(explain)).map(spaceOf))
+    }
     return spaces.sort((one, other) => one.createdAt.getTime() - other.createdAt.getTime())
   }
 
   async create(name: string): Promise<Space> {
     const createdAt = new Date(this.#now())
-    const { sandboxId } = await this.#e2b.create(TEMPLATE_NAME, {
-      ...this.#connection,
-      timeoutMs: STAYS_FOR,
-      // Its age starts again each time it wakes up: ours does not.
-      metadata: { ...OWNER, name, createdAt: createdAt.toISOString() },
-      network: { denyOut: PRIVATE_NETWORKS },
-      lifecycle: { onTimeout: 'pause', autoResume: false },
-    })
+    const { sandboxId } = await this.#withMemory(() =>
+      this.#e2b.create(TEMPLATE_NAME, {
+        ...this.#connection,
+        timeoutMs: STAYS_FOR,
+        // Its age starts again each time it wakes up: ours does not.
+        metadata: { ...OWNER, name, createdAt: createdAt.toISOString() },
+        network: { denyOut: PRIVATE_NETWORKS },
+        lifecycle: { onTimeout: 'pause', autoResume: false },
+      }),
+    )
     return { id: sandboxId, name, state: 'running', createdAt }
   }
 
@@ -209,8 +260,37 @@ export class E2bPlace implements Place {
     }
   }
 
-  async keepRunning(id: string): Promise<void> {
+  async wake(id: string): Promise<void> {
     await this.#own(id)
+    await this.#connect(id)
+  }
+
+  async run(id: string, command: string, { timeout }: { timeout: number }): Promise<string> {
+    await this.#own(id)
+    const { commands } = await this.#connect(id)
+    try {
+      const { stdout } = await commands.run(command, {
+        cwd: WORK_FOLDER,
+        timeoutMs: timeout,
+        // Nobody is there to answer.
+        envs: { GIT_TERMINAL_PROMPT: '0', LANG: 'C.UTF-8' },
+      })
+      return stdout
+    } catch (error) {
+      if (!(error instanceof CommandExitError)) throw error
+      throw new CommandFailed(error.stderr, { cause: error })
+    }
+  }
+
+  async writeFile(id: string, path: string, content: string): Promise<void> {
+    await this.#own(id)
+    const { files } = await this.#connect(id)
+    await files.write(`${HOME}/${path}`, content)
+  }
+
+  async keepRunning(id: string): Promise<void> {
+    // Someone paused it meanwhile: what follows would wake it up.
+    if ((await this.#own(id)).state === 'paused') return
     try {
       await this.#e2b.setTimeout(id, STAYS_FOR, this.#connection)
       const { endAt } = await this.#e2b.getInfo(id, this.#connection)
@@ -236,17 +316,45 @@ export class E2bPlace implements Place {
   }
 
   /** Other apps have sandboxes there too: Terminal must never touch them. */
-  async #own(id: string): Promise<void> {
+  async #own(id: string): Promise<SandboxState> {
     const info = await this.#e2b.getInfo(id, this.#connection).catch((error: unknown) => {
       if (error instanceof NotFoundError) throw new UnknownSpace(id, { cause: error })
-      throw error
+      return explain(error)
     })
     if (info.metadata.app !== OWNER.app) throw new UnknownSpace(id)
+    return info
   }
 
   #connect(id: string) {
-    return this.#e2b.connect(id, { ...this.#connection, timeoutMs: STAYS_FOR })
+    return this.#withMemory(() =>
+      this.#e2b.connect(id, { ...this.#connection, timeoutMs: STAYS_FOR }),
+    )
   }
+
+  async #withMemory<Result>(start: () => Promise<Result>): Promise<Result> {
+    for (let left = MEMORY_TRIES; ; left -= 1) {
+      try {
+        return await start().catch(explain)
+      } catch (error) {
+        const isFull = error instanceof PlaceError && error.trouble === 'no-memory'
+        if (!isFull || left === 0) throw error
+        await this.#wait(MEMORY_WAIT)
+      }
+    }
+  }
+}
+
+/** What E2B says when it cannot do its part, in the words of a place. */
+function explain(error: unknown): never {
+  if (error instanceof AuthenticationError) throw new PlaceError('key-refused', { cause: error })
+  if (error instanceof Error) {
+    // What `fetch` throws when nothing listens there.
+    if (error instanceof TypeError && error.message === 'fetch failed') {
+      throw new PlaceError('unreachable', { cause: error })
+    }
+    if (NO_MEMORY.test(error.message)) throw new PlaceError('no-memory', { cause: error })
+  }
+  throw error
 }
 
 const hasExited = ({ exitCode }: TerminalOfE2b) => exitCode !== undefined

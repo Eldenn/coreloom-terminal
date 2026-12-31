@@ -28,6 +28,48 @@ export class RepositorySchema extends BaseModel {
   declare userId: number
 }
 
+export class SpaceRepositorySchema extends BaseModel {
+  static $columns = ['address', 'cloned', 'folder', 'id', 'repositoryId', 'spaceId'] as const
+  $columns = SpaceRepositorySchema.$columns
+  @column()
+  declare address: string
+  @column()
+  declare cloned: boolean
+  @column()
+  declare folder: string
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare repositoryId: number | null
+  @column()
+  declare spaceId: number
+}
+
+export class SpaceSchema extends BaseModel {
+  static $columns = ['branch', 'createdAt', 'failure', 'id', 'name', 'placeId', 'state', 'step', 'updatedAt', 'userId'] as const
+  $columns = SpaceSchema.$columns
+  @column()
+  declare branch: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare failure: string | null
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare name: string
+  @column()
+  declare placeId: string | null
+  @column()
+  declare state: string
+  @column()
+  declare step: string | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare userId: number
+}
+
 export class UserSchema extends BaseModel {
   static $columns = ['createdAt', 'email', 'id', 'logtoId', 'name', 'updatedAt'] as const
   $columns = UserSchema.$columns

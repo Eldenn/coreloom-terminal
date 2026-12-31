@@ -35,6 +35,9 @@ importers:
       '@coreloom-auth/adonis':
         specifier: 0.1.0
         version: 0.1.0(657366e75227474ded78c3149df5d5e2)
+      '@coreloom-terminal/spaces':
+        specifier: workspace:*
+        version: link:../../packages/spaces
       '@vinejs/vine':
         specifier: 4.4.0
         version: 4.4.0

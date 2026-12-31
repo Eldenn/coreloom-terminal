@@ -7,7 +7,7 @@ import { type Place, UnknownSpace } from '@coreloom-terminal/spaces'
 import { WebSocketServer } from 'ws'
 import { bridge } from './bridge.ts'
 
-type Spaces = Omit<Place, 'prepare' | 'keepRunning'>
+type Spaces = Pick<Place, 'list' | 'create' | 'attach' | 'pause' | 'remove'>
 
 const PAGES = path.join(import.meta.dirname, '../dist')
 const TYPES: Record<string, string> = {

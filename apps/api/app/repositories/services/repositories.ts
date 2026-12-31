@@ -40,14 +40,36 @@ export async function replaceToken(user: User, id: number, token: string): Promi
   return repository.merge({ mainBranch, encryptedToken: encrypt(token) }).save()
 }
 
+export type WithToken = { repository: Repository; token: string }
+
+/** For the spaces only. In the order of `ids`, and refused when one of them belongs to someone else. */
+export async function findWithTokens(user: User, ids: readonly number[]): Promise<WithToken[]> {
+  if (ids.length === 0) return []
+  const found = await Repository.query()
+    .where('userId', user.id)
+    .whereIn('id', [...ids])
+  return ids.map((id) => {
+    const repository = found.find((one) => one.id === id)
+    if (!repository) throw notFound()
+    const token = encryption.decrypt<string>(repository.encryptedToken, PURPOSE)
+    // Encrypted with another key: only a new token can help.
+    if (token === null) throw new Refusal('token_refused', 'The token can no longer be read')
+    return { repository, token }
+  })
+}
+
 export async function deleteRepository(user: User, id: number): Promise<void> {
   await (await findRepository(user, id)).delete()
 }
 
 async function findRepository(user: User, id: number): Promise<Repository> {
   const repository = await Repository.query().where({ userId: user.id, id }).first()
-  if (!repository) throw new Refusal('not_found', 'This repository does not exist')
+  if (!repository) throw notFound()
   return repository
+}
+
+function notFound(): Refusal {
+  return new Refusal('not_found', 'This repository does not exist')
 }
 
 /** There is only one GitHub, while GitLab runs on many servers. */
