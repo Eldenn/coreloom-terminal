@@ -19,3 +19,5 @@ test-results/
 .DS_Store
 .idea/
 .vscode/
+apps/api/public/
+apps/api/.adonisjs/

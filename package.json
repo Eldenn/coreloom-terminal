@@ -7,6 +7,7 @@
   },
   "scripts": {
     "trial": "pnpm --filter @coreloom-terminal/trial start",
+    "db:up": "docker compose up --detach --wait",
     "check:e2b": "pnpm --filter @coreloom-terminal/spaces check:e2b",
     "build": "pnpm --recursive run build",
     "check-types": "pnpm --recursive run check-types",

@@ -16,6 +16,17 @@ jobs:
   checks:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17.12-alpine3.25
+        env:
+          POSTGRES_USER: terminal
+          POSTGRES_PASSWORD: terminal
+          POSTGRES_DB: terminal_test
+        ports: ["5435:5432"]
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U terminal -d terminal_test"
+          --health-interval 2s --health-timeout 5s --health-retries 30
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

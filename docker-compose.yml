@@ -1,0 +1,30 @@
+# Development only: the password is public, and the port is bound to this machine.
+name: coreloom-terminal-dev
+
+services:
+  postgres:
+    image: postgres:17.12-alpine3.25
+    environment:
+      POSTGRES_USER: terminal
+      POSTGRES_PASSWORD: terminal
+      POSTGRES_DB: terminal
+    ports:
+      - "127.0.0.1:5435:5432"
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    configs:
+      - source: test-database
+        target: /docker-entrypoint-initdb.d/test-database.sql
+    healthcheck:
+      # Over TCP: during the first start, the image runs a temporary server on the socket alone.
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, terminal, -d, terminal_test]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+configs:
+  test-database:
+    content: CREATE DATABASE terminal_test;
+
+volumes:
+  postgres:

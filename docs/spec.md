@@ -99,6 +99,8 @@ the space receives: rules, roles, skills, tools and workflows. A selection can b
 
 | Table | What it holds |
 | --- | --- |
+| `users` | Id at Coreloom Auth, name and email of the last sign-in |
+| `web_sessions` | Who is signed in to Terminal, so that another app can sign them out |
 | `repositories` | Platform, address, main branch, encrypted token |
 | `spaces` | Name, state, branch, limits, linked task, copy and version of the configuration, hash of its token |
 | `space_repositories` | The repositories of a space, and the project of Crew they come from |
