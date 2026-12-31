@@ -6,6 +6,7 @@
     "node": ">=26.3.0"
   },
   "scripts": {
+    "dev": "pnpm --parallel --filter @coreloom-terminal/api --filter @coreloom-terminal/web run dev",
     "trial": "pnpm --filter @coreloom-terminal/trial start",
     "db:up": "docker compose up --detach --wait",
     "check:e2b": "pnpm --filter @coreloom-terminal/spaces check:e2b",
@@ -13,7 +14,7 @@
     "check-types": "pnpm --recursive run check-types",
     "lint": "biome check .",
     "test": "pnpm --recursive run test",
-    "test:e2e": "pnpm --filter @coreloom-terminal/trial test:e2e"
+    "test:e2e": "pnpm --recursive run test:e2e"
   },
   "devDependencies": {
     "@biomejs/biome": "2.4.16"
