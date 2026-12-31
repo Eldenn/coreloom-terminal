@@ -16,6 +16,9 @@
     "#start/*": "./start/*.js",
     "#tests/*": "./tests/*.js"
   },
+  "exports": {
+    "./git-stand-in": "./tests/git-stand-in.ts"
+  },
   "dependencies": {
     "@adonisjs/auth": "10.1.1",
     "@adonisjs/core": "7.7.2",
