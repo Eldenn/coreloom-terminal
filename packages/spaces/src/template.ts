@@ -10,9 +10,15 @@ const PNPM = '11.5.2'
 const CLAUDE_CODE = '2.1.346'
 
 export const WORK_FOLDER = '/home/user/work'
-export const RESOURCES = { cpuCount: 2, memoryMB: 4096 }
-/** The template of E2B that this one starts from: Debian, with git. */
-export const BASE = 'base'
+export const RESOURCES = {
+  cpuCount: 2,
+  memoryMB: 4096,
+  // The E2B of today ignores it, and follows the `disk_mb` of its own database: see the README.
+  minFreeDiskMb: 20_480,
+}
+/** The image of E2B: Debian, with git. Not its `base` template, whose disk can no longer grow. */
+export const BASE =
+  'e2bdev/base@sha256:1074dc60ad2c527804858062a7e068a18349f2d3ca6bc1fca61944806c2f45a0'
 
 const lines = (values: readonly string[]) => values.map((value) => `'${value}'`).join(' ')
 

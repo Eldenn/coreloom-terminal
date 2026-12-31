@@ -186,6 +186,11 @@ test('builds the image once, and again when the build before had failed', async 
   e2b.templateExists.mockResolvedValueOnce(false)
   await place.prepare(() => {})
   expect(e2b.buildTemplate).toHaveBeenCalledTimes(2)
+  expect(e2b.buildTemplate).toHaveBeenLastCalledWith(
+    expect.anything(),
+    TEMPLATE_NAME,
+    expect.objectContaining({ cpuCount: 2, memoryMB: 4096, minFreeDiskMb: 20_480 }),
+  )
 })
 
 test('says which setting is missing', () => {
