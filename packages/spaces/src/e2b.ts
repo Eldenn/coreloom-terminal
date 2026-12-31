@@ -122,7 +122,7 @@ export class E2bPlace implements Place {
   async prepare(onLog: (line: string) => void): Promise<void> {
     if (await this.#isBuilt()) return
     const template = Template()
-      .fromTemplate(BASE)
+      .fromImage(BASE)
       .runCmd(ROOT_COMMANDS, { user: 'root' })
       .runCmd(USER_COMMANDS, { user: 'user' })
     await this.#e2b.buildTemplate(template, TEMPLATE_NAME, {

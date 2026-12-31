@@ -4,6 +4,7 @@ import { createServer } from 'node:http'
 import { networkInterfaces } from 'node:os'
 import { E2bPlace, settingsFrom } from './e2b.ts'
 import type { Attachment } from './place.ts'
+import { RESOURCES } from './template.ts'
 
 const place = new E2bPlace(settingsFrom(process.env), { program: 'bash' })
 const wait = (duration: number) => new Promise((resolve) => setTimeout(resolve, duration))
@@ -90,6 +91,15 @@ try {
     await screen.leave()
     return version
   })
+  await step('it has room for the packages of a repository', async () => {
+    const screen = await look(id)
+    screen.type('clear; df -m --output=avail ~ | awk \'NR==2 { print "free:" $1 "MB" }\'')
+    const free = await screen.see(/free:\d+MB/)
+    await screen.leave()
+    // E2B may give slightly less than what is asked.
+    if (Number.parseInt(free.slice(5), 10) < RESOURCES.minFreeDiskMb * 0.9) throw new Error(free)
+    return free
+  })
   await step('it reaches the internet', async () => {
     const screen = await look(id)
     screen.type('curl -s -m 15 -o /dev/null -w "github:%{http_code}\\n" https://api.github.com/zen')
@@ -105,13 +115,12 @@ try {
       .filter(({ family, internal }) => family === 'IPv4' && !internal)
       .map(({ address: host }) => host)
     const screen = await look(id)
-    for (const [index, host] of hosts.entries()) {
-      screen.type(
-        `curl -s -m 5 http://${host}:${address.port} | grep -q neighbor && echo "${index}:rea"ched || echo "${index}:ref"used`,
-      )
-      const answer = await screen.see(new RegExp(`${index}:(reached|refused)`))
-      if (answer.endsWith('reached')) throw new Error(`it reached this machine at ${host}`)
-    }
+    // All at once: each refusal takes the whole wait, and Docker gives a machine many addresses.
+    screen.type(
+      `clear; for host in ${hosts.join(' ')}; do (curl -s -m 5 http://$host:${address.port} | grep -q neighbor && echo "rea"ched:$host) & done; wait; echo "all":tried`,
+    )
+    const answer = await screen.see(/reached:[\d.]+|all:tried/)
+    if (answer !== 'all:tried') throw new Error(`it reached this machine at ${answer}`)
     await screen.leave()
     return hosts.join(', ')
   })
