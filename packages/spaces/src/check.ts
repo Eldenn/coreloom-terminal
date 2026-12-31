@@ -4,7 +4,7 @@ import { createServer } from 'node:http'
 import { networkInterfaces } from 'node:os'
 import { E2bPlace, settingsFrom } from './e2b.ts'
 import type { Attachment } from './place.ts'
-import { RESOURCES } from './template.ts'
+import { PLAYWRIGHT, RESOURCES } from './template.ts'
 
 const place = new E2bPlace(settingsFrom(process.env), { program: 'bash' })
 const wait = (duration: number) => new Promise((resolve) => setTimeout(resolve, duration))
@@ -96,9 +96,24 @@ try {
     screen.type('clear; df -m --output=avail ~ | awk \'NR==2 { print "free:" $1 "MB" }\'')
     const free = await screen.see(/free:\d+MB/)
     await screen.leave()
-    // E2B may give slightly less than what is asked.
-    if (Number.parseInt(free.slice(5), 10) < RESOURCES.minFreeDiskMb * 0.9) throw new Error(free)
+    // The tools of the image take their part of what is asked. Without the setting of the README, E2B
+    // leaves almost nothing.
+    if (Number.parseInt(free.slice(5), 10) < RESOURCES.minFreeDiskMb / 2) throw new Error(free)
     return free
+  })
+  await step('PostgreSQL and a browser work', async () => {
+    const screen = await look(id)
+    screen.type(
+      `clear; initdb -D /tmp/pg -U test > /dev/null && pg_ctl -D /tmp/pg -o '-k /tmp' -l /tmp/pg.log -w start > /dev/null && psql -h localhost -U test postgres -Atc "select 'database:' || 6 * 7"`,
+    )
+    await screen.see(/database:42/)
+    screen.type(
+      `clear; npx --yes playwright@${PLAYWRIGHT} screenshot about:blank /tmp/page.png > /dev/null && echo "browser:$((6 * 7))"`,
+    )
+    await screen.see(/browser:42/, 40)
+    screen.type('pg_ctl -D /tmp/pg stop > /dev/null; rm -rf /tmp/pg')
+    await screen.leave()
+    return undefined
   })
   await step('it reaches the internet', async () => {
     const screen = await look(id)
