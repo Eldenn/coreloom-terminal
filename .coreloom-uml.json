@@ -1,0 +1,104 @@
+{
+  "apiUrl": "http://localhost:3333",
+  "configId": 18016,
+  "projectId": 21508,
+  "generationId": 11730,
+  "revision": 438,
+  "files": [
+    {
+      "path": ".claude/agents/backend-architect.md",
+      "blockHash": "sha256:6907317bcf2f32b4dc4ece73efa7287ead47020161e2aa8290ee6240b7b253d4",
+      "kind": "role"
+    },
+    {
+      "path": ".claude/agents/ceo.md",
+      "blockHash": "sha256:f20a044780b80cc120d8da50d43e46e478ed71aa77e93c18085b2010060a93c0",
+      "kind": "role"
+    },
+    {
+      "path": ".claude/agents/code-reviewer.md",
+      "blockHash": "sha256:9a8d3ba61583889318091cddf67d78ce3774886c178b1662101933c7efedd049",
+      "kind": "role"
+    },
+    {
+      "path": ".claude/agents/cto.md",
+      "blockHash": "sha256:de5de533fd3ecffdce27e50fe49f8df66376142b5f923de477b5f02c5f734286",
+      "kind": "role"
+    },
+    {
+      "path": ".claude/agents/design-ui-designer.md",
+      "blockHash": "sha256:1667f177f93a6983ac6456695d2d6b9ad9f09cdb00457d2b05c3a79f8af1f1d2",
+      "kind": "role"
+    },
+    {
+      "path": ".claude/agents/design-ux-architect.md",
+      "blockHash": "sha256:9ef7636d28dd44a24ebafbc4cce8b5134abc6bf33b31834acdb2276a2864cf3c",
+      "kind": "role"
+    },
+    {
+      "path": ".claude/agents/design-ux-researcher.md",
+      "blockHash": "sha256:b50c7c271f6239f195c4dd869c6fc475dc93724adc86dcf6a93b956fa458fb9a",
+      "kind": "role"
+    },
+    {
+      "path": ".claude/agents/developer-tooling-engineer.md",
+      "blockHash": "sha256:5bc003d76838dd9742f14714f2ca1abde42062b5a39a3887b3815429dafcce28",
+      "kind": "role"
+    },
+    {
+      "path": ".claude/agents/frontend-developer.md",
+      "blockHash": "sha256:c9ff187475f5af438d1a3c22ca9330a895359195b4cc31479e1ce6c1d2d84ce0",
+      "kind": "role"
+    },
+    {
+      "path": ".claude/agents/senior-developer.md",
+      "blockHash": "sha256:519422a5a2378e7d3814b28693cf52f32eecc0130d0e6a6d54470c6d7034d940",
+      "kind": "role"
+    },
+    {
+      "path": ".claude/settings.json",
+      "blockHash": "sha256:3c647f4bb0aa37060288d923bfa5bbc4c33b12c69473078ea58bdd1984536bc8",
+      "content": "{\n  \"permissions\": {\n    \"deny\": [\n      \"Read(./.env)\",\n      \"Read(./.env.*)\",\n      \"Read(./secrets/**)\",\n      \"Bash(git push *--force*)\",\n      \"Bash(git push -f *)\",\n      \"Bash(git push * -f)\",\n      \"Bash(git push * -f *)\",\n      \"Bash(rm -rf *)\",\n      \"Bash(rm -fr *)\",\n      \"Bash(npm *)\",\n      \"Bash(yarn *)\",\n      \"Bash(bun *)\"\n    ]\n  }\n}"
+    },
+    {
+      "path": ".claude/skills/workflow-bug-fix/SKILL.md",
+      "blockHash": "sha256:b0589fefeb30f452721fcf3aa73aec8bcbef0d2e4994c3f4fc2afe78a1056bd9",
+      "kind": "role"
+    },
+    {
+      "path": ".claude/skills/workflow-superpowers/SKILL.md",
+      "blockHash": "sha256:dba7c4ba1691d9a2a43d77f7ac7349c4b3b9d95078679f6d599a2216742b817b",
+      "kind": "role"
+    },
+    {
+      "path": ".devcontainer/devcontainer.json",
+      "blockHash": "sha256:d076db0c625d16e116ffc5109cf2d3df539ac4fa641f2be2d863bbf7e06f320a",
+      "content": "{\n  \"image\": \"mcr.microsoft.com/devcontainers/javascript-node:5.2.5-24-bookworm@sha256:1bc82e3350b0da52ca1a1b1b2e7527300bc6fdfd778287e0eed564203d66a68c\",\n  \"remoteUser\": \"node\",\n  \"runArgs\": [\n    \"--cap-add=NET_ADMIN\",\n    \"--cap-add=NET_RAW\",\n    \"--add-host=host.docker.internal:host-gateway\"\n  ],\n  \"workspaceMount\": \"source=${localWorkspaceFolder},target=/workspace,type=bind\",\n  \"workspaceFolder\": \"/workspace\",\n  \"mounts\": [\n    \"source=${localWorkspaceFolder}/.devcontainer,target=/workspace/.devcontainer,type=bind,readonly\",\n    \"source=coreloom-uml-github-host.docker.internal-3333-21508,target=/home/node/.config/coreloom-uml,type=volume\"\n  ],\n  \"containerEnv\": {\n    \"DISABLE_AUTOUPDATER\": \"1\",\n    \"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC\": \"1\",\n    \"CORELOOM_UML_API_URL\": \"http://host.docker.internal:3333\"\n  },\n  \"postCreateCommand\": \"sudo apt-get update && sudo apt-get install -y --no-install-recommends iptables ipset && sudo install -o root -g root -m 0644 .devcontainer/init-firewall.sh /usr/local/sbin/init-firewall.sh && npm install -g @anthropic-ai/claude-code@2.1.322 && case \\\"$(dpkg --print-architecture)\\\" in amd64) url=https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_linux_amd64.deb sum=76a64c047e63e296c7dc193ec56918dd852b6da8f1dbeeab5e60eb1faed01b7f;; arm64) url=https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_linux_arm64.deb sum=dc79baf37de1cd59e48ea51176ab2e2f86822da14fc1f7aec7a9c5f6792843ac;; *) echo \\\"ERROR: github-cli has no package for this processor\\\" >&2; exit 1;; esac && { curl -fsSL -o /tmp/github-cli.deb \\\"$url\\\" || { echo \\\"ERROR: github-cli could not be downloaded from $url\\\" >&2; exit 1; }; } && { echo \\\"$sum  /tmp/github-cli.deb\\\" | sha256sum -c - || { echo \\\"ERROR: github-cli was not installed: the package downloaded is not the expected one (SHA-256)\\\" >&2; exit 1; }; } && sudo dpkg -i /tmp/github-cli.deb && { sudo npm install -g --prefix /usr/local --ignore-scripts @coreloom-uml/cli@0.4.0 || { echo \\\"ERROR: @coreloom-uml/cli 0.4.0 could not be installed\\\" >&2; exit 1; }; } && printf '%s\\\\n' '#!/bin/sh' 'exec coreloom-uml github run /usr/bin/gh \\\"$@\\\"' | sudo tee /usr/local/bin/gh >/dev/null && sudo chmod 0755 /usr/local/bin/gh && sudo git config --system --replace-all credential.https://github.com.helper '' && sudo git config --system --add credential.https://github.com.helper '!coreloom-uml github credential' && sudo git config --system include.path /home/node/.config/coreloom-uml/gitconfig && sudo chown -hR node:node /home/node/.config/coreloom-uml\",\n  \"postStartCommand\": \"sudo /usr/bin/bash /usr/local/sbin/init-firewall.sh\",\n  \"waitFor\": \"postStartCommand\",\n  \"customizations\": {\n    \"vscode\": {\n      \"settings\": {\n        \"dev.containers.copyGitConfig\": false,\n        \"dev.containers.gitCredentialHelperConfigLocation\": \"none\",\n        \"dev.containers.dockerCredentialHelper\": false\n      }\n    }\n  }\n}"
+    },
+    {
+      "path": ".devcontainer/init-firewall.sh",
+      "blockHash": "sha256:b9f93ba7046285059ccac9e6daad1b19ebdaec9c09e57d60dc18c8bf48c3879a"
+    },
+    {
+      "path": ".githooks/commit-msg",
+      "blockHash": "sha256:af1215aa0dbdfd62accf97eede1d4e6b352de6e82e353be85a6bd44e2a091c0d"
+    },
+    {
+      "path": ".github/workflows/agent-conventions.yml",
+      "blockHash": "sha256:9b0f04507baaf8bd16bd4244ca5d2d44d5af3eed4ca6a2540d6c2e51953fe097"
+    },
+    {
+      "path": ".mcp.json",
+      "blockHash": "sha256:678c26e2849b4204b33098ac88adceb3b424a20c83186b75c01141a5320e173f",
+      "content": "{\n  \"mcpServers\": {\n    \"context7\": {\n      \"type\": \"stdio\",\n      \"command\": \"coreloom-uml\",\n      \"args\": [\n        \"mcp\",\n        \"run\",\n        \"context7\"\n      ]\n    },\n    \"coreloom-uml\": {\n      \"type\": \"stdio\",\n      \"command\": \"coreloom-uml\",\n      \"args\": [\n        \"mcp\",\n        \"run\",\n        \"coreloom-uml\"\n      ]\n    }\n  }\n}"
+    },
+    {
+      "path": "AGENTS.md",
+      "blockHash": "sha256:85b50a53cdb21636e96ef9022f4d6fae0f809f7018544098c06423ff65e842c3"
+    },
+    {
+      "path": "CLAUDE.md",
+      "blockHash": "sha256:19495d9d3a01c639947b592f412a30086746529fed15c07a9514f8e5a5ef56d7"
+    }
+  ]
+}
