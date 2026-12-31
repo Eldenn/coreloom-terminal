@@ -5,6 +5,7 @@ import {
   findSpace,
   listSpaces,
   pauseSpace,
+  readRoom,
   removeSpace,
   resumeSpace,
 } from '#app/spaces/services/spaces'
@@ -12,8 +13,8 @@ import { createSpaceInput, removeSpaceInput } from '#app/spaces/validators/space
 
 export default class SpacesController {
   async index({ auth, response }: HttpContext) {
-    const spaces = await listSpaces(auth.getUserOrFail())
-    return response.ok({ spaces: spaces.map(serializeSpace) })
+    const [spaces, room] = await Promise.all([listSpaces(auth.getUserOrFail()), readRoom()])
+    return response.ok({ spaces: spaces.map(serializeSpace), room })
   }
 
   async show({ auth, params, response }: HttpContext) {

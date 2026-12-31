@@ -33,6 +33,16 @@ export function listSpaces(user: User): Promise<Space[]> {
     .limit(MAX_LISTED)
 }
 
+/** How many spaces hold memory, and how many may. For everyone: they share one machine. */
+export async function readRoom(
+  client?: TransactionClientContract,
+): Promise<{ taken: number; limit: number }> {
+  const taken = await Space.query(client ? { client } : {})
+    .select('id')
+    .whereIn('state', HOLDS_MEMORY)
+  return { taken: taken.length, limit: env.get('SPACES_RUNNING_MAX', MAX_RUNNING) }
+}
+
 export async function findSpace(user: User, id: number): Promise<Space> {
   const space = await Space.query()
     .where({ userId: user.id, id })
@@ -234,9 +244,8 @@ async function refuseUnpushed(
 /** One creation at a time counts and takes its room, or two could take the last one. */
 async function requireRoom(trx: TransactionClientContract): Promise<void> {
   await trx.rawQuery('SELECT pg_advisory_xact_lock(?)', [LIMIT_LOCK])
-  const taken = await Space.query({ client: trx }).select('id').whereIn('state', HOLDS_MEMORY)
-  const limit = env.get('SPACES_RUNNING_MAX', MAX_RUNNING)
-  if (taken.length >= limit) {
+  const { taken, limit } = await readRoom(trx)
+  if (taken >= limit) {
     throw new Refusal('spaces_limit', `${limit} spaces already run: pause one first`, {
       details: { limit },
     })

@@ -68,7 +68,10 @@ test.group('Spaces without E2B', (group) => {
 
   test('are listed, and say what is missing to make one', async ({ assert }) => {
     const ada = await signedIn()
-    assert.deepEqual(await ada.call('GET', PATH), { status: 200, body: { spaces: [] } })
+    assert.deepEqual(await ada.call('GET', PATH), {
+      status: 200,
+      body: { spaces: [], room: { taken: 0, limit: 3 } },
+    })
     const { status, body } = await ada.call('POST', PATH, { name: 'x', repositoryIds: [] })
     assert.equal(status, 503)
     assert.containSubset(body, { code: 'spaces_unavailable' })
@@ -340,7 +343,10 @@ test.group('Spaces', (group) => {
     const repositoryId = await repositoryOf('ada', await place.repository('team/app'))
     const { id } = await create(ada, [])
     const grace = await signedIn('grace')
-    assert.deepEqual((await grace.call('GET', PATH)).body, { spaces: [] })
+    assert.deepEqual((await grace.call('GET', PATH)).body, {
+      spaces: [],
+      room: { taken: 1, limit: 3 },
+    })
     for (const [method, path] of [
       ['GET', `${PATH}/${id}`],
       ['POST', `${PATH}/${id}/pause`],
