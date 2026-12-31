@@ -52,8 +52,8 @@ which git ignores there. A space on several projects starts at that root, a spac
 - A full copy of each repository, on a branch of the space.
 - It lives until someone deletes it. A pause frees the memory, and keeps the files and the programs.
 - E2B stops a sandbox after an hour: Terminal pauses it briefly and starts it over before that.
-- A running space ends with E2B, for example when the machine restarts. What is kept then has to be
-  measured.
+- A running space ends with E2B, for example when the machine restarts, and its files are lost with it. A
+  paused one comes back whole.
 - 3 spaces run at once to start with. The settings can change it.
 
 ## Tools and their states

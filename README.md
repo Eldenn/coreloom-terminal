@@ -27,6 +27,9 @@ Claude Code asks you to sign in. Terminal never sees that account.
 A space holds 2 CPUs and 4 GB of memory while it runs. It pauses 15 minutes after Terminal stops, and
 comes back as it was when you open it.
 
+**Pause your spaces before you restart E2B or your machine.** A paused space comes back whole: files, memory
+and programs. A space that was running is lost with its files, even if it had been paused before.
+
 ### Make room in E2B
 
 The defaults of a local E2B are too small for a space. Change both before the first start: an image that
