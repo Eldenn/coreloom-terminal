@@ -4,6 +4,8 @@ import { z } from 'zod'
 const TIMEOUT = 10_000
 /** The API itself waits up to 20 s for the platform. */
 const TOKEN_CHECK_TIMEOUT = 25_000
+/** The API may wait for memory, then reads each repository of the space. */
+const DELETE_SPACE_TIMEOUT = 60_000
 
 /** Terminal did not answer, or not with what was asked. */
 export class ApiError extends Error {}
@@ -19,7 +21,14 @@ const refusalOutput = z.object({
     'not_git',
     'platform_unreachable',
     'platform_busy',
+    'space_busy',
+    'spaces_limit',
+    'space_unpushed',
+    'space_unchecked',
+    'e2b_unavailable',
+    'spaces_unavailable',
   ]),
+  details: z.unknown().optional(),
 })
 
 export type RefusalCode = z.infer<typeof refusalOutput>['code']
@@ -27,10 +36,12 @@ export type RefusalCode = z.infer<typeof refusalOutput>['code']
 /** Terminal answered that it will not do it, and why. */
 export class RefusedError extends ApiError {
   readonly code: RefusalCode
+  readonly details: unknown
 
-  constructor(path: string, code: RefusalCode) {
+  constructor(path: string, { code, details }: z.infer<typeof refusalOutput>) {
     super(`${path} was refused: ${code}`)
     this.code = code
+    this.details = details
   }
 }
 
@@ -58,7 +69,7 @@ async function ask<Output>(
     if (response.ok)
       return output.parse(response.status === 204 ? undefined : await response.json())
     const refusal = refusalOutput.safeParse(await response.json().catch(() => undefined))
-    if (refusal.success) throw new RefusedError(path, refusal.data.code)
+    if (refusal.success) throw new RefusedError(path, refusal.data)
     throw new Error(`Status ${response.status}`)
   } catch (cause) {
     if (cause instanceof RefusedError) throw cause
@@ -132,4 +143,94 @@ export async function replaceToken(id: number, token: string): Promise<Repositor
 
 export function deleteRepository(id: number): Promise<void> {
   return ask(`/api/repositories/${id}`, z.void(), { method: 'DELETE' })
+}
+
+const spaceOutput = z.object({
+  id: z.number(),
+  name: z.string(),
+  branch: z.string(),
+  state: z.enum([
+    'creating',
+    'running',
+    'pausing',
+    'paused',
+    'resuming',
+    'deleting',
+    'failed',
+    'lost',
+  ]),
+  step: z.enum(['image', 'start', 'clone']).nullable(),
+  failure: z
+    .enum([
+      'e2b_unreachable',
+      'e2b_key_refused',
+      'no_memory',
+      'token_refused',
+      'clone_failed',
+      'interrupted',
+      'unexpected',
+    ])
+    .nullable(),
+  createdAt: z.iso.datetime({ offset: true }),
+  repositories: z.array(
+    z.object({
+      repositoryId: z.number().nullable(),
+      address: z.string(),
+      folder: z.string(),
+      cloned: z.boolean(),
+    }),
+  ),
+})
+const spacesOutput = z.object({
+  spaces: z.array(spaceOutput),
+  room: z.object({ taken: z.number(), limit: z.number() }),
+})
+
+export type Space = z.infer<typeof spaceOutput>
+
+const MOVING: readonly Space['state'][] = ['creating', 'pausing', 'resuming', 'deleting']
+
+/** Its state will change by itself. */
+export const isMoving = ({ state }: Space) => MOVING.includes(state)
+
+export const spacesQuery = queryOptions({
+  queryKey: ['spaces'],
+  queryFn: ({ signal }) => ask('/api/spaces', spacesOutput, { signal }),
+  // Only while something happens. The states of the tools will need a stream: see #7.
+  refetchInterval: ({ state }) => (state.data?.spaces.some(isMoving) ? 1000 : false),
+})
+
+export async function createSpace(body: { name: string; repositoryIds: number[] }): Promise<Space> {
+  const output = z.object({ space: spaceOutput })
+  return (await ask('/api/spaces', output, { method: 'POST', body })).space
+}
+
+export async function moveSpace(id: number, action: 'pause' | 'resume'): Promise<void> {
+  await ask(`/api/spaces/${id}/${action}`, z.unknown(), { method: 'POST' })
+}
+
+/** Refused with what was not pushed, unless people `discard` it. */
+export function deleteSpace(id: number, { discard }: { discard: boolean }): Promise<void> {
+  const question = { method: 'DELETE', timeout: DELETE_SPACE_TIMEOUT } as const
+  return ask(`/api/spaces/${id}${discard ? '?discard=true' : ''}`, z.void(), question)
+}
+
+const unpushedOutput = z.object({
+  repositories: z.array(
+    z.object({
+      folder: z.string(),
+      changes: z.number(),
+      commits: z.number(),
+      stashes: z.number(),
+    }),
+  ),
+  others: z.array(z.string()),
+})
+
+export type Unpushed = z.infer<typeof unpushedOutput>
+
+/** What a refusal to delete a space says that people would lose. */
+export function unpushedIn(error: unknown): Unpushed | null {
+  if (!(error instanceof RefusedError) || error.code !== 'space_unpushed') return null
+  return unpushedOutput.safeParse(error.details).data ?? null
 }

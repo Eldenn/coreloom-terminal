@@ -1,7 +1,7 @@
 // Everything one needs an account for: visitors go to /login, then back to where they were going.
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { createFileRoute, Outlet, redirect, useLocation, useRouter } from '@tanstack/react-router'
-import { TriangleAlert } from 'lucide-react'
+import { PlusIcon, TriangleAlert } from 'lucide-react'
 import { useEffect } from 'react'
 import { AppShell } from '@/components/app-shell'
 import { CatMark } from '@/components/brand'
@@ -63,6 +63,16 @@ function AuthedLayout() {
             onSelect: () => void router.navigate({ to }),
           })),
         },
+        {
+          heading: t.actions,
+          items: [
+            {
+              label: t.spaces.new,
+              icon: PlusIcon,
+              onSelect: () => void router.navigate({ to: '/spaces/new' }),
+            },
+          ],
+        },
       ]}
       groups={[
         {
@@ -71,7 +81,7 @@ function AuthedLayout() {
             title: t[screen].title,
             url: to,
             icon,
-            isActive: pathname === to,
+            isActive: pathname === to || pathname.startsWith(`${to}/`),
           })),
         },
       ]}

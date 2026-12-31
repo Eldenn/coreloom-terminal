@@ -15,6 +15,7 @@ import { Route as AuthedIndexRouteImport } from './routes/_authed.index'
 import { Route as AuthedRepositoriesRouteImport } from './routes/_authed.repositories'
 import { Route as AuthedSettingsRouteImport } from './routes/_authed.settings'
 import { Route as AuthedSpacesRouteImport } from './routes/_authed.spaces'
+import { Route as AuthedSpacesNewRouteImport } from './routes/_authed.spaces_.new'
 
 const AuthedRoute = AuthedRouteImport.update({
   id: '/_authed',
@@ -45,6 +46,11 @@ const AuthedSpacesRoute = AuthedSpacesRouteImport.update({
   path: '/spaces',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedSpacesNewRoute = AuthedSpacesNewRouteImport.update({
+  id: '/spaces_/new',
+  path: '/spaces/new',
+  getParentRoute: () => AuthedRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthedIndexRoute
@@ -52,6 +58,7 @@ export interface FileRoutesByFullPath {
   '/repositories': typeof AuthedRepositoriesRoute
   '/settings': typeof AuthedSettingsRoute
   '/spaces': typeof AuthedSpacesRoute
+  '/spaces/new': typeof AuthedSpacesNewRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
@@ -59,6 +66,7 @@ export interface FileRoutesByTo {
   '/settings': typeof AuthedSettingsRoute
   '/spaces': typeof AuthedSpacesRoute
   '/': typeof AuthedIndexRoute
+  '/spaces/new': typeof AuthedSpacesNewRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -68,12 +76,14 @@ export interface FileRoutesById {
   '/_authed/settings': typeof AuthedSettingsRoute
   '/_authed/spaces': typeof AuthedSpacesRoute
   '/_authed/': typeof AuthedIndexRoute
+  '/_authed/spaces_/new': typeof AuthedSpacesNewRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login' | '/repositories' | '/settings' | '/spaces'
+  fullPaths:
+    '/' | '/login' | '/repositories' | '/settings' | '/spaces' | '/spaces/new'
   fileRoutesByTo: FileRoutesByTo
-  to: '/login' | '/repositories' | '/settings' | '/spaces' | '/'
+  to: '/login' | '/repositories' | '/settings' | '/spaces' | '/' | '/spaces/new'
   id:
     | '__root__'
     | '/_authed'
@@ -82,6 +92,7 @@ export interface FileRouteTypes {
     | '/_authed/settings'
     | '/_authed/spaces'
     | '/_authed/'
+    | '/_authed/spaces_/new'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -133,6 +144,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedSpacesRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/spaces_/new': {
+      id: '/_authed/spaces_/new'
+      path: '/spaces/new'
+      fullPath: '/spaces/new'
+      preLoaderRoute: typeof AuthedSpacesNewRouteImport
+      parentRoute: typeof AuthedRoute
+    }
   }
 }
 
@@ -141,6 +159,7 @@ interface AuthedRouteChildren {
   AuthedSettingsRoute: typeof AuthedSettingsRoute
   AuthedSpacesRoute: typeof AuthedSpacesRoute
   AuthedIndexRoute: typeof AuthedIndexRoute
+  AuthedSpacesNewRoute: typeof AuthedSpacesNewRoute
 }
 
 const AuthedRouteChildren: AuthedRouteChildren = {
@@ -148,6 +167,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedSettingsRoute: AuthedSettingsRoute,
   AuthedSpacesRoute: AuthedSpacesRoute,
   AuthedIndexRoute: AuthedIndexRoute,
+  AuthedSpacesNewRoute: AuthedSpacesNewRoute,
 }
 
 const AuthedRouteWithChildren =

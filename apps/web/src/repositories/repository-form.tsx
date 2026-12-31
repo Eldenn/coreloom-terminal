@@ -48,7 +48,7 @@ export function RepositoryForm({
   onSaved,
 }: {
   repository?: Repository
-  onSaved: () => void
+  onSaved: (saved: Repository) => void
 }) {
   const { messages } = useAppI18n()
   const { repositories: t, cancel, refusals } = messages
