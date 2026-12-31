@@ -17,8 +17,13 @@ const SETTINGS = {
   OIDC_CLIENT_SECRET: 'only-for-tests',
 }
 
+type Settings = Partial<typeof SETTINGS> & {
+  /** The file of a certificate to trust. */
+  NODE_EXTRA_CA_CERTS?: string
+}
+
 /** Runs a file of the built API, as the image does. */
-export function run(args: string[], settings: Partial<typeof SETTINGS> = {}): ChildProcess {
+export function run(args: string[], settings: Settings = {}): ChildProcess {
   return spawn(process.execPath, args, {
     cwd: API,
     env: { PATH: process.env.PATH, ...SETTINGS, ...settings },
