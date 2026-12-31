@@ -3,4 +3,9 @@ packages:
   - "packages/*"
 
 allowBuilds:
+  "@swc/core": true
   esbuild: true
+
+# pnpm waits a day before it installs a new version. Ours can be used at once.
+minimumReleaseAgeExclude:
+  - '@coreloom-auth/adonis@0.1.0'
