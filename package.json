@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "pnpm --parallel --filter @coreloom-terminal/api --filter @coreloom-terminal/web run dev",
     "trial": "pnpm --filter @coreloom-terminal/trial start",
+    "test:image": "sh scripts/test-image.sh",
     "db:up": "docker compose up --detach --wait",
     "check:e2b": "pnpm --filter @coreloom-terminal/spaces check:e2b",
     "build": "pnpm --recursive run build",
@@ -17,6 +18,7 @@
     "test:e2e": "pnpm --recursive run test:e2e"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.4.16"
+    "@biomejs/biome": "2.4.16",
+    "@changesets/cli": "3.0.3"
   }
 }

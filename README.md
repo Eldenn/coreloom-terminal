@@ -24,6 +24,13 @@ pnpm trial              # http://localhost:4400
 The first start builds the image of the spaces, with Claude Code in it: a few minutes. In a new space,
 Claude Code asks you to sign in. Terminal never sees that account.
 
+A space comes with what it takes to build and test Coreloom: Node, pnpm, Python, a C compiler, mise,
+PostgreSQL 17 and the Chromium of Playwright. No database runs until someone starts one, without `sudo`:
+
+```bash
+initdb -D ~/pg -U me && pg_ctl -D ~/pg -o '-k /tmp' -l ~/pg.log start
+```
+
 A space holds 2 CPUs and 4 GB of memory while it runs. It pauses 15 minutes after Terminal stops, and
 comes back as it was when you open it.
 
@@ -69,6 +76,13 @@ pnpm dev                                  # http://localhost:5175
 | `pnpm db:up` | PostgreSQL in Docker, on port 5435 |
 | `pnpm build && pnpm test:e2e` | The trial and the app in a browser, on terminals of this machine instead of E2B, and with a stand-in for Coreloom Auth |
 | `pnpm check:e2b` | The spaces, on your real E2B |
+| `pnpm test:image` | Builds the image of the app and starts it twice on the same data |
+
+## Release
+
+Each pull request says what it changes for people, with `pnpm changeset`. From there, a "version
+packages" pull request keeps itself up to date: merging it publishes the image and the release. See
+[`.changeset`](.changeset/README.md).
 
 ## License
 
