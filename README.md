@@ -27,6 +27,26 @@ Claude Code asks you to sign in. Terminal never sees that account.
 A space holds 2 CPUs and 4 GB of memory while it runs. It pauses 15 minutes after Terminal stops, and
 comes back as it was when you open it.
 
+### Make room in E2B
+
+The defaults of a local E2B are too small for a space. Change both before the first start: an image that
+is already built keeps its disk.
+
+- **Memory.** E2B keeps 4 GB aside for all its sandboxes, which is not enough for one space next to
+  anything else. Set `HUGEPAGES=8192` (16 GB, for three spaces) in the `.env` of E2B, then run its
+  `docker compose up -d` again. That memory is taken even when no space runs.
+- **Disk.** A space gets 512 MB, too little to install the packages of a repository. The limit is in the
+  database of E2B, and also applies to the images the other apps build on it. E2B takes up to five minutes
+  to follow it:
+
+  ```bash
+  docker compose exec postgres psql -U postgres \
+    -c "UPDATE public.default_limits SET disk_mb = 20480"
+  ```
+
+From a container, give the address of the machine in `E2B_API_URL` and `E2B_SANDBOX_URL`: E2B refuses
+host names other than `localhost`.
+
 ## Develop
 
 | Command | What it does |
