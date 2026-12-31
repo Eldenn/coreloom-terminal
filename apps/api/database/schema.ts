@@ -7,6 +7,27 @@
 import { BaseModel, column } from '@adonisjs/lucid/orm'
 import { DateTime } from 'luxon'
 
+export class RepositorySchema extends BaseModel {
+  static $columns = ['address', 'createdAt', 'encryptedToken', 'id', 'mainBranch', 'platform', 'updatedAt', 'userId'] as const
+  $columns = RepositorySchema.$columns
+  @column()
+  declare address: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare encryptedToken: string
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare mainBranch: string | null
+  @column()
+  declare platform: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare userId: number
+}
+
 export class UserSchema extends BaseModel {
   static $columns = ['createdAt', 'email', 'id', 'logtoId', 'name', 'updatedAt'] as const
   $columns = UserSchema.$columns

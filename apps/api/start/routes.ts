@@ -4,7 +4,11 @@ import { registerAuthRoutes } from '@coreloom-auth/adonis'
 import { middleware } from '#start/kernel'
 
 const HealthController = () => import('#app/health/controllers/health-controller')
+const RepositoriesController = () => import('#app/repositories/controllers/repositories-controller')
 const SessionController = () => import('#app/users/controllers/session-controller')
+
+// What fits in an integer of PostgreSQL.
+const INTEGER = { match: /^[1-9]\d{0,8}$/, cast: Number }
 
 registerAuthRoutes(router).use([middleware.session(), middleware.auth()])
 
@@ -13,6 +17,17 @@ router
   .get('/api/session', [SessionController, 'show'])
   .as('session.show')
   .use([middleware.session(), middleware.auth()])
+router
+  .group(() => {
+    router.get('/', [RepositoriesController, 'index']).as('index')
+    router.post('/', [RepositoriesController, 'store']).as('store')
+    router.put('/:id/token', [RepositoriesController, 'token']).as('token')
+    router.delete('/:id', [RepositoriesController, 'destroy']).as('destroy')
+  })
+  .prefix('/api/repositories')
+  .as('repositories')
+  .where('id', INTEGER)
+  .use([middleware.session(), middleware.auth(), middleware.signedIn()])
 router.any('/api/*', ({ response }) => response.notFound({ message: 'Not found' }))
 router.any('/auth/*', ({ response }) => response.notFound({ message: 'Not found' }))
 

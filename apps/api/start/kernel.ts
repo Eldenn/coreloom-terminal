@@ -17,4 +17,5 @@ router.use([
 export const middleware = router.named({
   session: () => import('@adonisjs/session/session_middleware'),
   auth: () => import('@adonisjs/auth/initialize_auth_middleware'),
+  signedIn: () => import('#app/users/middleware/signed-in-middleware'),
 })
