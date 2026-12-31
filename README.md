@@ -24,6 +24,13 @@ pnpm trial              # http://localhost:4400
 The first start builds the image of the spaces, with Claude Code in it: a few minutes. In a new space,
 Claude Code asks you to sign in. Terminal never sees that account.
 
+A space comes with what it takes to build and test Coreloom: Node, pnpm, Python, a C compiler, mise,
+PostgreSQL 17 and the Chromium of Playwright. No database runs until someone starts one, without `sudo`:
+
+```bash
+initdb -D ~/pg -U me && pg_ctl -D ~/pg -o '-k /tmp' -l ~/pg.log start
+```
+
 A space holds 2 CPUs and 4 GB of memory while it runs. It pauses 15 minutes after Terminal stops, and
 comes back as it was when you open it.
 
