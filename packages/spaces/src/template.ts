@@ -13,8 +13,12 @@ const MISE = {
   // From the SHASUMS256.txt of its release, for linux-x64.tar.xz.
   sha256: '443448533363a0783760ff5996b0ab4dfc72eab43d7557538340fc25a9baa80c',
 }
-const POSTGRES = { major: 17, version: '17.12-1.pgdg12+1' }
-const POSTGRES_KEY = '0144068502a1eddd2a0280ede10ef607d1ec592ce819940991203941564e8e76'
+const POSTGRES = {
+  major: 17,
+  version: '17.12-1.pgdg12+1',
+  // Of the public certificate that signs its packages.
+  sha256: '0144068502a1eddd2a0280ede10ef607d1ec592ce819940991203941564e8e76',
+}
 /** The one of the Coreloom repositories: each version of Playwright wants its own Chromium. */
 export const PLAYWRIGHT = '1.63.0'
 /** Debian as it was that day, so that the same packages are installed whenever the image is built. */
@@ -49,7 +53,7 @@ export const ROOT_COMMANDS = [
   // Without it, installing PostgreSQL starts a server in every space.
   `mkdir -p /etc/postgresql-common && echo 'create_main_cluster = false' > /etc/postgresql-common/createcluster.conf`,
   'curl -fsSL -o /usr/share/keyrings/postgresql.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc',
-  `echo "${POSTGRES_KEY}  /usr/share/keyrings/postgresql.asc" | sha256sum -c -`,
+  `echo "${POSTGRES.sha256}  /usr/share/keyrings/postgresql.asc" | sha256sum -c -`,
   `echo 'deb [signed-by=/usr/share/keyrings/postgresql.asc] https://apt.postgresql.org/pub/repos/apt bookworm-pgdg main' > /etc/apt/sources.list.d/postgresql.list`,
   // Python and a C compiler come with the base.
   `apt-get update && apt-get install -y --no-install-recommends tmux ripgrep jq less shellcheck postgresql-${POSTGRES.major}=${POSTGRES.version}`,
