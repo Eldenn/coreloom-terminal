@@ -1,15 +1,6 @@
 <!-- coreloom-uml:begin · managed block, edits inside it are replaced on the next pull -->
 ## Project
 
-This repository is **Coreloom UML**.
-
-Its architectures, as described in Coreloom UML:
-
-- **Coreloom UML — Carte des fonctionnalités**.
-  - Contexte — Coreloom UML (c4 diagram)
-  - Composants du monorepo (component diagram)
-  - Fonctionnalités par acteur (usecase diagram)
-
 What its architecture has to hold:
 
 - Must: Le téléversement d'un avatar exige un fichier ; il est refusé s'il manque, s'il dépasse la taille maximale autorisée pour les avatars ou si son extension n'est pas dans la liste des extensions d'avatar acceptées.
