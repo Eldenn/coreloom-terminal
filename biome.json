@@ -2,7 +2,24 @@
   "$schema": "https://biomejs.dev/schemas/2.4.16/schema.json",
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
-  "files": { "includes": ["**", "!apps/api/database/schema.ts"] },
+  "files": {
+    "includes": [
+      "**",
+      "!apps/api/database/schema.ts",
+      "!apps/web/src/routeTree.gen.ts",
+      "!apps/web/src/components/ui",
+      "!apps/web/src/components/app-*.tsx",
+      "!apps/web/src/components/command-menu.tsx",
+      "!apps/web/src/components/nav-user.tsx",
+      "!apps/web/src/components/theme-toggle.tsx",
+      "!apps/web/src/hooks",
+      "!apps/web/src/lib/i18n.tsx",
+      "!apps/web/src/lib/icon.tsx",
+      "!apps/web/src/lib/link.tsx",
+      "!apps/web/src/lib/utils.ts",
+      "!apps/web/src/styles"
+    ]
+  },
   "linter": {
     "enabled": true,
     "rules": {
