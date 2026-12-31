@@ -40,6 +40,8 @@ const server = createTrial({
   async create(name) {
     const folder = mkdtempSync(path.join(tmpdir(), 'space-'))
     writeFileSync(path.join(folder, '.tmux.conf'), TMUX_CONFIG.join('\n'))
+    // Ubuntu on WSL greets each new home, and pushes what the tests wait for off the screen.
+    writeFileSync(path.join(folder, '.hushlogin'), '')
     const space = {
       id: path.basename(folder),
       name,
