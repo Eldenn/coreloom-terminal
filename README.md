@@ -76,6 +76,13 @@ pnpm dev                                  # http://localhost:5175
 | `pnpm db:up` | PostgreSQL in Docker, on port 5435 |
 | `pnpm build && pnpm test:e2e` | The trial and the app in a browser, on terminals of this machine instead of E2B, and with a stand-in for Coreloom Auth |
 | `pnpm check:e2b` | The spaces, on your real E2B |
+| `pnpm test:image` | Builds the image of the app and starts it twice on the same data |
+
+## Release
+
+Each pull request says what it changes for people, with `pnpm changeset`. From there, a "version
+packages" pull request keeps itself up to date: merging it publishes the image and the release. See
+[`.changeset`](.changeset/README.md).
 
 ## License
 

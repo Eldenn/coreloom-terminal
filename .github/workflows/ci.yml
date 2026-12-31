@@ -4,12 +4,17 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call:
+    inputs:
+      ref:
+        description: The commit to check, instead of the one of the event
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -29,6 +34,8 @@ jobs:
           --health-interval 2s --health-timeout 5s --health-retries 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -37,6 +44,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends tmux
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
+      - run: shellcheck hub/*.sh scripts/*.sh
       - run: pnpm check-types
       - run: pnpm test
       - run: pnpm build
@@ -44,3 +52,17 @@ jobs:
         run: |
           pnpm --filter @coreloom-terminal/trial exec playwright install --with-deps chromium
           pnpm test:e2e
+
+  # The image of a release, started twice on the same data.
+  image:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - run: sh scripts/test-image.sh
