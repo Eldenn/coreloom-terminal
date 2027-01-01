@@ -77,6 +77,8 @@ test('pauses and resumes a space from the keyboard', async ({ page }) => {
   spaces.refusal = { status: 409, code: 'spaces_limit', details: { limit: 3 } }
   await page.keyboard.press('Enter')
   await expect(page.getByRole('alert')).toContainText('Pause one, then try again')
+  // Held until the list is read again.
+  await expect(resume).toHaveAttribute('aria-disabled', 'false')
   await page.keyboard.press('Enter')
   await expect(status).toHaveText('Resuming')
   await expect(page.getByRole('alert')).toBeHidden()
