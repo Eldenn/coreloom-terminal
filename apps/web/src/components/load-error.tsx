@@ -8,7 +8,16 @@ import { ApiError } from '@/lib/api'
 import { useAppI18n } from '@/lib/app-i18n'
 
 /** In place of a page that could not be shown. */
-export function LoadError({ error }: ErrorComponentProps) {
+export function LoadError(props: ErrorComponentProps) {
+  return (
+    <main className="flex flex-1 flex-col">
+      <ScreenError {...props} />
+    </main>
+  )
+}
+
+/** In place of a screen, within the menu: the page around it already has its `main`. */
+export function ScreenError({ error }: ErrorComponentProps) {
   const { unreachable, broken, retry } = useAppI18n().messages
   const router = useRouter()
   const queryClient = useQueryClient()
@@ -24,12 +33,10 @@ export function LoadError({ error }: ErrorComponentProps) {
   }
 
   return (
-    <main className="flex flex-1 flex-col">
-      <MessagePage icon={silent ? Unplug : TriangleAlert} title={title} description={description}>
-        <Button type="button" variant="outline" disabled={retrying} onClick={() => void tryAgain()}>
-          {retry}
-        </Button>
-      </MessagePage>
-    </main>
+    <MessagePage icon={silent ? Unplug : TriangleAlert} title={title} description={description}>
+      <Button type="button" variant="outline" disabled={retrying} onClick={() => void tryAgain()}>
+        {retry}
+      </Button>
+    </MessagePage>
   )
 }

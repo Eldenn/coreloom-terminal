@@ -6,8 +6,9 @@ repositories, its terminal and its tools. You see them all in one place, and tak
 Part of [Coreloom](https://github.com/Eldenn/coreloom-hub).
 
 **Status: a first trial.** It opens Claude Code in a space, and finds it again after the page was
-closed. The app itself has started in `apps/api` and `apps/web`, with accounts and empty screens:
-see [what it will be](docs/spec.md) and [what it will look like](docs/design/README.md).
+closed. The app itself has started in `apps/api` and `apps/web`, with accounts and the repositories
+that spaces will work on. It opens no space yet: see [what it will be](docs/spec.md) and
+[what it will look like](docs/design/README.md).
 
 ## Try it
 

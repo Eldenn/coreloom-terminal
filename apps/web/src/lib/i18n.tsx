@@ -15,6 +15,10 @@ const en = {
     menu: 'Menu',
     openMenu: 'Open menu',
   },
+  form: {
+    invalidFields: (n: number) =>
+      n === 1 ? '1 field needs attention.' : `${n} fields need attention.`,
+  },
   appShell: {
     search: 'Search or jump to…',
     workspaces: 'Workspaces',
@@ -68,6 +72,9 @@ const fr: Messages = {
     noResults: 'Aucun résultat.',
     menu: 'Menu',
     openMenu: 'Ouvrir le menu',
+  },
+  form: {
+    invalidFields: (n) => (n === 1 ? '1 champ est à corriger.' : `${n} champs sont à corriger.`),
   },
   appShell: {
     search: 'Rechercher ou aller à…',
