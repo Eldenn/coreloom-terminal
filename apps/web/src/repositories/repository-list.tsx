@@ -35,7 +35,7 @@ export function RepositoryList({
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            <ReplaceToken repository={repository} />
+            <ReplaceToken repository={repository} onGone={onGone} />
             <DeleteRepository repository={repository} onGone={onGone} />
           </div>
         </li>

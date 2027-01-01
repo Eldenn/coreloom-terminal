@@ -1,14 +1,15 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { PlusIcon } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { z } from 'zod'
 import { FormError } from '@/components/form-error'
 import { Button } from '@/components/ui/button'
 import { CheckboxCard } from '@/components/ui/choice-card'
 import { Dialog } from '@/components/ui/dialog'
+import { FieldError } from '@/components/ui/field'
 import { useAppForm } from '@/components/ui/form'
-import { createSpace, type Repository, type Space, spacesQuery } from '@/lib/api'
+import { createSpace, type Repository, repositoriesQuery, type Space, spacesQuery } from '@/lib/api'
 import { useAppI18n } from '@/lib/app-i18n'
 import { refusalOf } from '@/lib/refusals'
 import { shortAddress } from '@/repositories/addresses'
@@ -30,21 +31,33 @@ export function NewSpaceForm({
   const { spaces: t, repositories: r, refusals, cancel } = useAppI18n().messages
   const [adding, setAdding] = useState(false)
   const addButton = useRef<HTMLButtonElement>(null)
+  const tooManyId = useId()
   const queryClient = useQueryClient()
+  // One of them may have been deleted from another tab.
+  const stillThere = (ids: number[]) =>
+    ids.filter((id) => repositories.some((repository) => repository.id === id))
   const creating = useMutation({
     mutationFn: createSpace,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: spacesQuery.queryKey }),
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: repositoriesQuery.queryKey })
+      void queryClient.invalidateQueries({ queryKey: spacesQuery.queryKey })
+    },
   })
+  const refusal = creating.isError ? refusalOf(creating.error) : null
   const form = useAppForm({
     defaultValues: { name: '', repositoryIds: proposed },
     validators: {
       // The rules of apps/api/app/spaces/validators/spaces-input.ts.
       onChange: z.object({
         name: z.string().trim().min(1, t.nameWrong).max(100, t.nameWrong),
-        repositoryIds: z.array(z.number()),
+        repositoryIds: z
+          .array(z.number())
+          .refine((ids) => stillThere(ids).length <= 10, t.repositoriesWrong),
       }),
     },
-    onSubmit: ({ value }) => creating.mutate(value, { onSuccess: onCreated }),
+    onSubmit: ({ value: { name, repositoryIds } }) =>
+      creating.mutate({ name, repositoryIds: stillThere(repositoryIds) }, { onSuccess: onCreated }),
   })
   return (
     <>
@@ -53,6 +66,8 @@ export function NewSpaceForm({
         className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]"
         onSubmit={(event) => {
           event.preventDefault()
+          // Fewer repositories may be there since the last change: an error may no longer hold.
+          void form.validate('change')
           void form.handleSubmit()
         }}
       >
@@ -69,7 +84,13 @@ export function NewSpaceForm({
           </form.AppField>
           <form.Field name="repositoryIds">
             {(field) => (
-              <fieldset className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0">
+              <fieldset
+                // Where the form puts the focus when it is not valid.
+                data-slot="field"
+                data-invalid={!field.state.meta.isValid || undefined}
+                aria-describedby={field.state.meta.isValid ? undefined : tooManyId}
+                className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0"
+              >
                 <legend className="mb-1 p-0 text-[13px] font-medium">{t.repositories}</legend>
                 <p className="m-0 text-[13px] text-muted-foreground">
                   {repositories.length === 0 ? t.noRepositories : t.repositoriesHint}
@@ -90,6 +111,9 @@ export function NewSpaceForm({
                     />
                   ))}
                 </div>
+                {!field.state.meta.isValid && (
+                  <FieldError id={tooManyId}>{t.repositoriesWrong}</FieldError>
+                )}
                 <Button
                   ref={addButton}
                   type="button"
@@ -118,8 +142,10 @@ export function NewSpaceForm({
           </dl>
           <FormError
             message={
-              creating.isError
-                ? refusals[refusalOf(creating.error)]
+              refusal
+                ? refusal === 'not_found'
+                  ? t.repositoryGone
+                  : refusals[refusal]
                 : room.taken >= room.limit
                   ? refusals.spaces_limit
                   : null

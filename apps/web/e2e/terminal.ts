@@ -40,7 +40,7 @@ export const test = base.extend<
       execFileSync(
         'openssl',
         [
-          ...['req', '-x509', '-newkey', 'rsa:2048', '-noenc', '-days', '1'],
+          ...['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1'],
           ...['-subj', '/CN=localhost', '-addext', 'subjectAltName=DNS:localhost'],
           ...['-keyout', key, '-out', certificate],
         ],
@@ -92,4 +92,23 @@ export async function signIn(page: Page, path = '/'): Promise<void> {
   await page.goto(path)
   await page.getByRole('link', { name: 'Continue with your Coreloom account' }).click()
   await expect(page.getByRole('heading', { name: 'Spaces', level: 1 })).toBeVisible()
+}
+
+type ElsewhereQuestion = { method: 'POST' | 'DELETE'; path: string; body?: object }
+
+/** Asks the API as another tab would: the page knows nothing of it. */
+export async function askElsewhere(page: Page, question: ElsewhereQuestion): Promise<void> {
+  const status = await page.evaluate(async ({ method, path, body }) => {
+    const headers = { Accept: 'application/json', 'Content-Type': 'application/json' }
+    return (await fetch(path, { method, headers, body: body && JSON.stringify(body) })).status
+  }, question)
+  expect(status).toBe(question.method === 'POST' ? 201 : 204)
+}
+
+/** The ids of the repositories of whoever is signed in, by address. */
+export async function repositoryIds(page: Page): Promise<number[]> {
+  return page.evaluate(async () => {
+    const { repositories } = await (await fetch('/api/repositories')).json()
+    return repositories.map(({ id }: { id: number }) => id)
+  })
 }

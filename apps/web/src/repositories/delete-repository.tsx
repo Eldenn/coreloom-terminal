@@ -31,6 +31,12 @@ export function DeleteRepository({
   const queryClient = useQueryClient()
   const { mutate, isPending, isError, error } = useMutation({
     mutationFn: () => deleteRepository(id),
+    // At once: the list may not come.
+    onSuccess: () => {
+      queryClient.setQueryData(repositoriesQuery.queryKey, (list) =>
+        list?.filter((one) => one.id !== id),
+      )
+    },
     // Also when it fails: it may have been deleted from another tab.
     onSettled: () => queryClient.invalidateQueries({ queryKey: repositoriesQuery.queryKey }),
   })

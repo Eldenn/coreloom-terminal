@@ -1,7 +1,7 @@
 export type SpaceState = 'running' | 'paused'
 
-/** Where one agent works: a small machine of its own. */
-export type Space = { id: string; name: string; state: SpaceState; createdAt: Date }
+/** Where one agent works: a small machine of its own. `tag`: what it was created with. */
+export type Space = { id: string; name: string; state: SpaceState; createdAt: Date; tag?: string }
 
 export type Size = { columns: number; rows: number }
 
@@ -24,7 +24,8 @@ export interface Place {
   /** Makes ready what the spaces start from. Long the first time, nothing to do afterwards. */
   prepare(onLog: (line: string) => void): Promise<void>
   list(): Promise<Space[]>
-  create(name: string): Promise<Space>
+  /** With a `tag` of its own, a space is found in `list` even when this answer is lost. */
+  create(name: string, options?: { tag?: string }): Promise<Space>
   /** Wakes the space up if it is paused. */
   attach(id: string, watcher: Watcher): Promise<Attachment>
   /** Puts off the moment when the place pauses the space by itself. */
@@ -35,7 +36,8 @@ export interface Place {
   wake(id: string): Promise<void>
   /**
    * Runs a command of `sh` in the space, awake, from the folder of the work, and returns what it
-   * wrote. Never give it a secret: the place may keep the commands in its logs.
+   * wrote. Never give it a secret: the place may keep the commands in its logs. One that writes too
+   * much is stopped, and fails.
    */
   run(id: string, command: string, options: { timeout: number }): Promise<string>
   /** Writes a file from the home folder of the space. The way in for a secret: not kept in the logs. */
@@ -66,11 +68,16 @@ export class PlaceError extends Error {
 }
 
 export class CommandFailed extends Error {
-  readonly output: string
+  readonly #output: string
 
   constructor(output: string, options?: ErrorOptions) {
     super('a command failed in the space', options)
     this.name = 'CommandFailed'
-    this.output = output
+    this.#output = output
+  }
+
+  /** What it wrote about its failure. Not a field: a logger copies those, and it may hold anything. */
+  get output(): string {
+    return this.#output
   }
 }

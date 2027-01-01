@@ -41,6 +41,9 @@ export const STAYS_FOR = 15 * MINUTE
 /** The spaces of Terminal, among those of the other apps that use the same E2B. */
 const OWNER = { app: 'coreloom-terminal' }
 
+/** In characters. Far more than what Terminal asks for, and little enough to keep. */
+const MAX_OUTPUT = 1_000_000
+
 /** What a space must not reach: the network around this machine. */
 export const PRIVATE_NETWORKS = [
   '10.0.0.0/8',
@@ -85,8 +88,16 @@ type Pty = {
 type Commands = {
   run(
     command: string,
-    options: { cwd: string; timeoutMs: number; envs: Record<string, string> },
-  ): Promise<{ stdout: string }>
+    options: {
+      background: true
+      retainOutput: false
+      cwd: string
+      timeoutMs: number
+      envs: Record<string, string>
+      onStdout: (data: string) => void
+      onStderr: (data: string) => void
+    },
+  ): Promise<{ wait(): Promise<unknown>; kill(): Promise<boolean> }>
 }
 type Files = { write(path: string, content: string): Promise<unknown> }
 
@@ -126,6 +137,7 @@ const spaceOf = ({ sandboxId, metadata, state, startedAt }: SandboxState): Space
   name: metadata.name ?? sandboxId,
   state,
   createdAt: new Date(metadata.createdAt ?? startedAt),
+  ...(metadata.tag !== undefined && { tag: metadata.tag }),
 })
 
 export class E2bPlace implements Place {
@@ -206,19 +218,20 @@ export class E2bPlace implements Place {
     return spaces.sort((one, other) => one.createdAt.getTime() - other.createdAt.getTime())
   }
 
-  async create(name: string): Promise<Space> {
+  async create(name: string, { tag }: { tag?: string } = {}): Promise<Space> {
     const createdAt = new Date(this.#now())
+    const tagged = tag !== undefined && { tag }
     const { sandboxId } = await this.#withMemory(() =>
       this.#e2b.create(TEMPLATE_NAME, {
         ...this.#connection,
         timeoutMs: STAYS_FOR,
         // Its age starts again each time it wakes up: ours does not.
-        metadata: { ...OWNER, name, createdAt: createdAt.toISOString() },
+        metadata: { ...OWNER, name, createdAt: createdAt.toISOString(), ...tagged },
         network: { denyOut: PRIVATE_NETWORKS },
         lifecycle: { onTimeout: 'pause', autoResume: false },
       }),
     )
-    return { id: sandboxId, name, state: 'running', createdAt }
+    return { id: sandboxId, name, state: 'running', createdAt, ...tagged }
   }
 
   async attach(id: string, watcher: Watcher): Promise<Attachment> {
@@ -268,17 +281,32 @@ export class E2bPlace implements Place {
   async run(id: string, command: string, { timeout }: { timeout: number }): Promise<string> {
     await this.#own(id)
     const { commands } = await this.#connect(id)
+    const written = { stdout: '', stderr: '' }
+    let isTooMuch = false
+    const keep = (stream: keyof typeof written) => (data: string) => {
+      isTooMuch ||= written.stdout.length + written.stderr.length + data.length > MAX_OUTPUT
+      // E2B stops reading there, and throws it again from `wait`.
+      if (isTooMuch) throw new Error('a command wrote too much in the space')
+      written[stream] += data
+    }
+    const running = await commands.run(command, {
+      background: true,
+      // E2B would keep all of it.
+      retainOutput: false,
+      cwd: WORK_FOLDER,
+      timeoutMs: timeout,
+      // Nobody is there to answer.
+      envs: { GIT_TERMINAL_PROMPT: '0', LANG: 'C.UTF-8' },
+      onStdout: keep('stdout'),
+      onStderr: keep('stderr'),
+    })
     try {
-      const { stdout } = await commands.run(command, {
-        cwd: WORK_FOLDER,
-        timeoutMs: timeout,
-        // Nobody is there to answer.
-        envs: { GIT_TERMINAL_PROMPT: '0', LANG: 'C.UTF-8' },
-      })
-      return stdout
+      await running.wait()
+      return written.stdout
     } catch (error) {
+      if (isTooMuch) await running.kill()
       if (!(error instanceof CommandExitError)) throw error
-      throw new CommandFailed(error.stderr, { cause: error })
+      throw new CommandFailed(written.stderr, { cause: error })
     }
   }
 

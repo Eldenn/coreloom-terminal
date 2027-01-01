@@ -5,10 +5,10 @@ import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import { type Place, PlaceError, UnknownSpace } from '@coreloom-terminal/spaces'
 import { findWithTokens, type WithToken } from '#app/repositories/services/repositories'
 import { Refusal } from '#app/shared/exceptions/refusal'
-import Space, { type SpaceState } from '#app/spaces/models/space'
+import Space, { type SpaceFailure, type SpaceState } from '#app/spaces/models/space'
 import { CONFIG, CREDENTIALS, configFor, credentialsFor } from '#app/spaces/services/git-files'
 import { branchFor, foldersFor } from '#app/spaces/services/names'
-import { readUnpushed } from '#app/spaces/services/read-unpushed'
+import { readUnpushed, type Unpushed } from '#app/spaces/services/read-unpushed'
 import { failureOf } from '#app/spaces/services/space-failure'
 import type User from '#app/users/models/user'
 import env from '#start/env'
@@ -18,8 +18,8 @@ const MAX_RUNNING = 3
 const CLONE_TIMEOUT = 10 * 60_000
 // ponytail: far more than one person uses. Pages when someone gets there.
 const MAX_LISTED = 500
-/** The states that hold memory, or are about to. */
-const HOLDS_MEMORY: SpaceState[] = ['creating', 'running', 'pausing', 'resuming']
+/** The states that hold memory, or are about to. A space is read before it is deleted. */
+const HOLDS_MEMORY: SpaceState[] = ['creating', 'running', 'pausing', 'resuming', 'deleting']
 /** Any number, as long as nothing else in Terminal locks on the same one. */
 const LIMIT_LOCK = 5_100_001
 
@@ -109,17 +109,20 @@ export async function resumeSpace(place: Place, user: User, id: number): Promise
   // A token may have been replaced since.
   const ids = repositories.flatMap(({ repositoryId }) => repositoryId ?? [])
   const withTokens = await findWithTokens(user, ids)
-  await db.transaction(async (trx) => {
-    await requireRoom(trx)
-    if (!(await change(id, ['paused'], { state: 'resuming', failure: null }, trx))) throw busy()
-  })
+  await takeRoom(id, 'paused', 'resuming')
   runBehind(id, async () => {
     try {
       await place.wake(placeId)
+    } catch (error) {
+      await goBack(id, 'resuming', 'paused', error)
+      return
+    }
+    try {
       await place.writeFile(placeId, CREDENTIALS, credentialsFor(withTokens))
       await change(id, ['resuming'], { state: 'running' })
     } catch (error) {
-      await goBack(id, 'resuming', 'paused', error)
+      logger.error({ err: error, spaceId: id }, 'A space could not be resumed')
+      await sleepAgain(place, { id, placeId }, 'resuming', failureOf(error))
     }
   })
   return findSpace(user, id)
@@ -135,23 +138,38 @@ export async function removeSpace(
   const { state, placeId, repositories } = await findSpace(user, id)
   if (!['running', 'paused', 'failed', 'lost'].includes(state)) throw busy()
   // Nobody worked in one that failed.
-  if (placeId !== null && (state === 'running' || state === 'paused') && !discard) {
+  const isRead = placeId !== null && state !== 'failed' && !discard
+  // Before reading: nobody can work in it meanwhile. Reading wakes it up, which takes room.
+  if (isRead && state !== 'running') await takeRoom(id, state, 'deleting')
+  else if (!(await change(id, [state], { state: 'deleting' }))) throw busy()
+  if (isRead) {
     await refuseUnpushed(
       place,
       { id, placeId, state },
       repositories.filter(({ cloned }) => cloned).map(({ folder }) => folder),
     )
   }
-  if (!(await change(id, [state], { state: 'deleting' }))) throw busy()
   try {
     if (placeId !== null) await place.remove(placeId)
   } catch (error) {
     if (!(error instanceof UnknownSpace)) {
-      await change(id, ['deleting'], { state, failure: failureOf(error) })
+      const failure = failureOf(error)
+      if (isRead) await putBack(place, { id, placeId, state }, failure)
+      else await change(id, ['deleting'], { state, failure })
       throw refusalFor(error)
     }
   }
-  await Space.query().where('id', id).delete()
+  await forget(id)
+}
+
+/** Once E2B has nothing left of it. When that fails, people can delete it again. */
+async function forget(id: number): Promise<void> {
+  try {
+    await Space.query().where('id', id).delete()
+  } catch (error) {
+    await change(id, ['deleting'], { state: 'lost' })
+    throw error
+  }
 }
 
 /** Changes a space only from a state it is known to be in: two actions at once cannot mix. */
@@ -184,8 +202,11 @@ async function setUp(
   try {
     await place.prepare((line) => logger.debug({ spaceId: id }, line))
     await change(id, ['creating'], { step: 'start' })
-    placeId = (await place.create(name)).id
-    await change(id, ['creating'], { step: 'clone', placeId })
+    placeId = (await place.create(name, { tag: branch })).id
+    if (!(await change(id, ['creating'], { step: 'clone', placeId }))) {
+      await tryToRemove(place, placeId)
+      return
+    }
     await place.writeFile(placeId, CONFIG, configFor(user))
     await place.writeFile(placeId, CREDENTIALS, credentialsFor(withTokens))
     for (const repository of repositories) {
@@ -200,17 +221,37 @@ async function setUp(
     await change(id, ['creating'], { state: 'running', step: null })
   } catch (error) {
     logger.error({ err: error, spaceId: id }, 'A space could not be made')
-    // Nobody worked in it yet, and it holds memory.
-    const removed = placeId === undefined || (await tryToRemove(place, placeId))
     await change(id, ['creating'], {
       state: 'failed',
       failure: failureOf(error),
-      ...(removed && { placeId: null }),
+      placeId: await removeUnfinished(place, { placeId: placeId ?? null, branch }),
     })
   }
 }
 
-export async function tryToRemove(place: Place, placeId: string): Promise<boolean> {
+/**
+ * Nobody worked in it yet, and it holds memory. Returns the sandbox when it is still there. An answer
+ * of E2B that was lost leaves one that only its tag tells: others share this E2B, so it must be the
+ * exact one.
+ */
+export async function removeUnfinished(
+  place: Place,
+  { placeId, branch }: Pick<Space, 'placeId' | 'branch'>,
+): Promise<string | null> {
+  const left = placeId ?? (await findTagged(place, branch))
+  return left === null || (await tryToRemove(place, left)) ? null : left
+}
+
+async function findTagged(place: Place, branch: string): Promise<string | null> {
+  try {
+    return (await place.list()).find(({ tag }) => tag === branch)?.id ?? null
+  } catch (error) {
+    logger.error({ err: error, branch }, 'What a space left in E2B could not be looked for')
+    return null
+  }
+}
+
+async function tryToRemove(place: Place, placeId: string): Promise<boolean> {
   try {
     await place.remove(placeId)
     return true
@@ -221,24 +262,66 @@ export async function tryToRemove(place: Place, placeId: string): Promise<boolea
   }
 }
 
+/** Puts the space back as it was when it refuses. One that is gone has nothing left to lose. */
 async function refuseUnpushed(
   place: Place,
-  { id, placeId, state }: { id: number; placeId: string; state: SpaceState },
+  space: { id: number; placeId: string; state: SpaceState },
   folders: readonly string[],
 ): Promise<void> {
+  const { id, placeId, state } = space
+  let unpushed: Unpushed | null
   try {
-    const unpushed = await readUnpushed(place, placeId, folders)
-    if (unpushed === null) return
-    throw new Refusal('space_unpushed', 'Some of the work was not pushed', { details: unpushed })
+    unpushed = await readUnpushed(place, placeId, folders)
   } catch (error) {
-    // Reading woke it up.
-    if (state === 'paused') runBehind(id, () => place.pause(placeId))
-    if (error instanceof Refusal || error instanceof UnknownSpace) throw error
+    if (error instanceof UnknownSpace) return
     logger.warn({ err: error, spaceId: id }, 'What was not pushed could not be read')
+    // E2B could not even wake it up.
+    if (error instanceof PlaceError) {
+      await change(id, ['deleting'], { state, failure: failureOf(error) })
+      if (error.trouble !== 'no-memory') throw refusalFor(error)
+    } else await putBack(place, space, null)
     throw new Refusal('space_unchecked', 'Terminal could not read what was not pushed', {
       cause: error,
     })
   }
+  if (unpushed === null) return
+  await putBack(place, space, null)
+  throw new Refusal('space_unpushed', 'Some of the work was not pushed', { details: unpushed })
+}
+
+/** A space that was read, and is not deleted. */
+async function putBack(
+  place: Place,
+  { id, placeId, state }: { id: number; placeId: string; state: SpaceState },
+  failure: SpaceFailure | null,
+): Promise<void> {
+  if (state === 'running') await change(id, ['deleting'], { state, failure })
+  else await sleepAgain(place, { id, placeId }, 'deleting', failure)
+}
+
+/** Pauses a space that was woken up for nothing. If it stays awake, its state says so. */
+async function sleepAgain(
+  place: Place,
+  { id, placeId }: { id: number; placeId: string },
+  from: SpaceState,
+  failure: SpaceFailure | null,
+): Promise<void> {
+  let state: SpaceState = 'paused'
+  try {
+    await place.pause(placeId)
+  } catch (error) {
+    state = error instanceof UnknownSpace ? 'lost' : 'running'
+    failure ??= state === 'running' ? failureOf(error) : null
+    logger.error({ err: error, spaceId: id }, 'A space could not go back to sleep')
+  }
+  await change(id, [from], { state, failure })
+}
+
+async function takeRoom(id: number, from: SpaceState, to: SpaceState): Promise<void> {
+  await db.transaction(async (trx) => {
+    await requireRoom(trx)
+    if (!(await change(id, [from], { state: to, failure: null }, trx))) throw busy()
+  })
 }
 
 /** One creation at a time counts and takes its room, or two could take the last one. */

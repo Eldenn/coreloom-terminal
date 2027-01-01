@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expectAccessible } from './accessible'
-import { expect, signIn, test } from './terminal'
+import { askElsewhere, expect, repositoryIds, signIn, test } from './terminal'
 
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'Add a repository' })
 
@@ -195,6 +195,90 @@ test('replaces a token, then deletes the repository', async ({ page, git }) => {
   await page.unroute('**/api/repositories/*')
   await deleting.getByRole('button', { name: 'Delete' }).click()
   await expect(page.getByRole('heading', { name: 'No repositories yet' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Add a repository' })).toBeFocused()
+})
+
+test('shows a repository that another tab added first', async ({ page, git }) => {
+  const address = git.add('team/app')
+  await openAdd(page)
+  const body = { address, token: git.token }
+  await askElsewhere(page, { method: 'POST', path: '/api/repositories', body })
+  await add(page, address, git.token)
+  await expect(page.getByRole('alert')).toContainText('This repository is already in your list')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('listitem').filter({ hasText: 'team/app' })).toBeVisible()
+})
+
+test('shows a repository that was saved without an answer', async ({ page, git }) => {
+  const address = git.add('team/app')
+  await openAdd(page)
+  await page.route('**/api/repositories', async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback()
+    await route.fetch()
+    await route.abort()
+  })
+  await add(page, address, git.token)
+  await expect(page.getByRole('alert')).toContainText('Coreloom Terminal did not answer')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('listitem').filter({ hasText: 'team/app' })).toBeVisible()
+})
+
+test('forgets a repository deleted in another tab, once people read why', async ({ page, git }) => {
+  const address = git.add('team/app')
+  await openAdd(page)
+  await add(page, address, git.token)
+  await expect(dialog(page)).toBeHidden()
+  const [id] = await repositoryIds(page)
+  await askElsewhere(page, { method: 'DELETE', path: `/api/repositories/${id}` })
+
+  await page.getByRole('button', { name: /^Replace the token of/ }).click()
+  const replacing = page.getByRole('dialog', { name: 'Replace the token' })
+  await replacing.getByLabel('Token').fill(git.token)
+  await replacing.getByRole('button', { name: 'Replace the token' }).click()
+  await expect(replacing.getByRole('alert')).toContainText('no longer in your list')
+  await expectAccessible(page)
+  await expect(replacing.getByRole('alert')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('heading', { name: 'No repositories yet' })).toBeVisible()
+  await expect(replacing).toBeHidden()
+  await expect(page.getByRole('link', { name: 'Add a repository' })).toBeFocused()
+})
+
+test('reads the list again after a new token was saved without an answer', async ({
+  page,
+  git,
+}) => {
+  const address = git.add('team/app')
+  await openAdd(page)
+  await add(page, address, git.token)
+  await expect(page.getByText('Main branch: main')).toBeVisible()
+  git.add('team/app', { branch: 'trunk' })
+  await page.route('**/api/repositories/*/token', async (route) => {
+    await route.fetch()
+    await route.abort()
+  })
+  const replace = page.getByRole('button', { name: /^Replace the token of/ })
+  await replace.click()
+  const replacing = page.getByRole('dialog', { name: 'Replace the token' })
+  await replacing.getByLabel('Token').fill(git.token)
+  await replacing.getByRole('button', { name: 'Replace the token' }).click()
+  await expect(replacing.getByRole('alert')).toContainText('Coreloom Terminal did not answer')
+  await page.keyboard.press('Escape')
+  await expect(page.getByText('Main branch: trunk')).toBeVisible()
+  await expect(replace).toBeFocused()
+})
+
+test('takes a deleted repository away, even when the list does not come', async ({ page, git }) => {
+  const address = git.add('team/app')
+  await openAdd(page)
+  await add(page, address, git.token)
+  await expect(dialog(page)).toBeHidden()
+  await page.route('**/api/repositories', (route) => route.abort())
+  await page.getByRole('button', { name: /^Delete/ }).click()
+  const deleting = page.getByRole('alertdialog')
+  await deleting.getByRole('button', { name: 'Delete' }).click()
+  await expect(page.getByRole('heading', { name: 'No repositories yet' })).toBeVisible()
+  await expect(deleting).toBeHidden()
   await expect(page.getByRole('link', { name: 'Add a repository' })).toBeFocused()
 })
 

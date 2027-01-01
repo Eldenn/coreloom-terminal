@@ -41,6 +41,11 @@ export default class SpacesProvider {
       logger.warn('E2B_API_KEY is not set: no space can be made')
       return
     }
+    if (!env.get('E2B_API_URL') || !env.get('E2B_SANDBOX_URL')) {
+      logger.warn(
+        'The spaces run on the public cloud of E2B: set both E2B_API_URL and E2B_SANDBOX_URL for your own',
+      )
+    }
     // Loaded late: the models need the database, which the commands may not have.
     const { recoverSpaces, watchSpaces } = await import('#app/spaces/services/watch-spaces')
     const place = await this.#app.container.make('spaces.place')

@@ -73,6 +73,7 @@ const en = {
     deleteDescription:
       'Its machine and its files are erased. What was pushed stays on the platform. Terminal first checks that everything was.',
     checking: 'Checking…',
+    deleting: 'Deleting…',
     deleteAnyway: 'Delete anyway',
     unpushedTitle: 'This was not pushed, and would be lost:',
     unpushed: {
@@ -80,6 +81,7 @@ const en = {
       commits: (count: number) => (count === 1 ? '1 commit' : `${count} commits`),
       stashes: (count: number) => (count === 1 ? '1 stash' : `${count} stashes`),
       others: 'Outside the repositories',
+      ignored: 'Ignored by Git',
     },
     name: 'Name',
     nameHint: 'What the agent will do there. The branch takes its name from it.',
@@ -87,6 +89,9 @@ const en = {
     repositories: 'Repositories',
     repositoriesHint: 'The space has its own copy of each, on a branch of its own.',
     noRepositories: 'None yet. Without one, the space starts empty.',
+    repositoriesWrong: 'Choose 10 repositories at most.',
+    repositoryGone:
+      'A repository you chose was deleted. Check the ones that are left, then create the space.',
     addRepository: 'Add another repository',
     summary: 'What you get',
     memory: 'Memory',
@@ -273,6 +278,7 @@ const fr: Messages = {
     deleteDescription:
       'Sa machine et ses fichiers sont effacés. Ce qui a été poussé reste sur la plateforme. Terminal vérifie d’abord que tout l’a été.',
     checking: 'Vérification…',
+    deleting: 'Suppression…',
     deleteAnyway: 'Supprimer quand même',
     unpushedTitle: 'Ceci n’a pas été poussé, et serait perdu :',
     unpushed: {
@@ -280,6 +286,7 @@ const fr: Messages = {
       commits: (count) => (count > 1 ? `${count} commits` : `${count} commit`),
       stashes: (count) => (count > 1 ? `${count} remises` : `${count} remise`),
       others: 'En dehors des dépôts',
+      ignored: 'Ignorés par Git',
     },
     name: 'Nom',
     nameHint: 'Ce que l’agent y fera. La branche en reprend le nom.',
@@ -287,6 +294,9 @@ const fr: Messages = {
     repositories: 'Dépôts',
     repositoriesHint: 'L’espace a sa propre copie de chacun, sur une branche à lui.',
     noRepositories: 'Aucun pour l’instant. Sans dépôt, l’espace démarre vide.',
+    repositoriesWrong: 'Choisissez 10 dépôts au plus.',
+    repositoryGone:
+      'Un dépôt choisi a été supprimé. Vérifiez ceux qui restent, puis créez l’espace.',
     addRepository: 'Ajouter un autre dépôt',
     summary: 'Ce que vous obtenez',
     memory: 'Mémoire',
