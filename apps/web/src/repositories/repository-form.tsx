@@ -46,9 +46,12 @@ function repositorySchema({ repositories: t }: Messages, replacing: boolean) {
 export function RepositoryForm({
   repository,
   onSaved,
+  onMissing,
 }: {
   repository?: Repository
   onSaved: (saved: Repository) => void
+  /** The one it receives was deleted from another tab. */
+  onMissing?: () => void
 }) {
   const { messages } = useAppI18n()
   const { repositories: t, cancel, refusals } = messages
@@ -57,7 +60,24 @@ export function RepositoryForm({
   const saving = useMutation({
     mutationFn: (values: { address: string; token: string }) =>
       repository ? replaceToken(repository.id, values.token) : addRepository(values),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: repositoriesQuery.queryKey }),
+    onSuccess: (saved) => {
+      // At once: the form of a space only keeps the ones of the list, which may not come.
+      if (!repository) {
+        queryClient.setQueryData(
+          repositoriesQuery.queryKey,
+          (list) => list && [...list.filter(({ id }) => id !== saved.id), saved],
+        )
+      }
+      return queryClient.invalidateQueries({ queryKey: repositoriesQuery.queryKey })
+    },
+    // It may have been added from another tab, or saved without an answer. For a new token, the row
+    // may leave with this form and its message: whoever closes the form reads the list again.
+    onError: () => {
+      void queryClient.invalidateQueries({
+        queryKey: repositoriesQuery.queryKey,
+        refetchType: repository && formRef.current ? 'none' : 'active',
+      })
+    },
     // It holds the token: gone with the form.
     gcTime: 0,
   })
@@ -69,6 +89,7 @@ export function RepositoryForm({
       saving.mutate(value, {
         onSuccess: onSaved,
         onError: (error) => {
+          if (refusalOf(error) === 'not_found') onMissing?.()
           const fields = formRef.current?.elements
           const blamed = fields?.namedItem(BLAMED[refusalOf(error)] ?? 'token')
           const field = blamed ?? fields?.namedItem('token')

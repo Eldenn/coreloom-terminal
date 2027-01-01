@@ -13,6 +13,7 @@ export class FakeSpaces {
   /** What the next question other than a reading is refused with. */
   refusal: { status: number; code: string; details?: unknown } | null = null
   readonly asked: string[] = []
+  #held: Promise<void> | null = null
 
   async on(page: Page): Promise<this> {
     await page.route(/\/api\/spaces(\/|\?|$)/, (route) => this.#answer(route))
@@ -40,6 +41,15 @@ export class FakeSpaces {
     this.spaces = this.spaces.map((space) => (space.id === id ? { ...space, ...change } : space))
   }
 
+  /** Keeps the next question other than a reading without an answer, until this is called. */
+  hold(): () => void {
+    let release = () => {}
+    this.#held = new Promise((resolve) => {
+      release = resolve
+    })
+    return release
+  }
+
   async #answer(route: Route): Promise<void> {
     const request = route.request()
     const { pathname, search } = new URL(request.url())
@@ -49,6 +59,9 @@ export class FakeSpaces {
       return route.fulfill({ json: { spaces: this.spaces, room: { taken, limit: LIMIT } } })
     }
     this.asked.push(`${request.method()} ${pathname}${search}`)
+    const held = this.#held
+    this.#held = null
+    await held
     if (this.refusal) {
       const { status, ...error } = this.refusal
       this.refusal = null

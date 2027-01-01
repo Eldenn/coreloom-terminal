@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { FormError } from '@/components/form-error'
 import {
   AlertDialog,
@@ -37,19 +37,38 @@ export function DeleteSpace({
   const trigger = useRef<HTMLButtonElement>(null)
   const cancelButton = useRef<HTMLButtonElement>(null)
   const queryClient = useQueryClient()
-  const { mutate, reset, isPending, error } = useMutation({
-    mutationFn: (discard: boolean) => deleteSpace(space.id, { discard }),
+  const [open, setOpen] = useState(false)
+  const { mutate, reset, isPending, error, variables } = useMutation({
+    // With the refusal that people read, when they delete it anyway.
+    mutationFn: (accepted: Error | null) => deleteSpace(space.id, { discard: accepted !== null }),
+    // At once: the list may not come.
+    onSuccess: () => {
+      queryClient.setQueryData(
+        spacesQuery.queryKey,
+        (data) => data && { ...data, spaces: data.spaces.filter(({ id }) => id !== space.id) },
+      )
+    },
     // The button under the hand now loses work: the next key must not press it.
     onError: () => cancelButton.current?.focus(),
     // Also when it fails: it may have been deleted from another tab.
     onSettled: () => queryClient.invalidateQueries({ queryKey: spacesQuery.queryKey }),
   })
-  const refusal = error && refusalOf(error)
-  const unpushed = unpushedIn(error)
+  const shown = isPending ? variables : error
+  const refusal = shown && refusalOf(shown)
+  const unpushed = unpushedIn(shown)
   const discard = refusal === 'space_unpushed' || refusal === 'space_unchecked'
+  const [idle, sending] = discard ? [t.deleteAnyway, t.deleting] : [t.delete, t.checking]
   const busy = isMoving(space)
   return (
-    <AlertDialog onOpenChange={(open) => open && reset()}>
+    <AlertDialog
+      open={open}
+      onOpenChange={(next) => {
+        // Closing would not stop it.
+        if (isPending) return
+        if (next) reset()
+        setOpen(next)
+      }}
+    >
       <AlertDialogTrigger asChild>
         <Button
           ref={trigger}
@@ -80,7 +99,13 @@ export function DeleteSpace({
           <FormError message={refusal && refusals[refusal]} />
         )}
         <AlertDialogFooter>
-          <AlertDialogCancel ref={cancelButton}>{cancel}</AlertDialogCancel>
+          <AlertDialogCancel
+            ref={cancelButton}
+            aria-disabled={isPending}
+            className="aria-disabled:opacity-55"
+          >
+            {cancel}
+          </AlertDialogCancel>
           <AlertDialogAction
             variant="destructive"
             // Not `disabled`, which would lose the focus.
@@ -88,10 +113,10 @@ export function DeleteSpace({
             onClick={(event) => {
               // Stays open until it is done, to say so when it is not.
               event.preventDefault()
-              if (!isPending) mutate(discard)
+              if (!isPending) mutate(discard ? error : null)
             }}
           >
-            {isPending ? t.checking : discard ? t.deleteAnyway : t.delete}
+            {isPending ? sending : idle}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -99,7 +124,7 @@ export function DeleteSpace({
   )
 }
 
-function UnpushedWork({ unpushed: { repositories, others } }: { unpushed: Unpushed }) {
+function UnpushedWork({ unpushed: { repositories, others, ignored } }: { unpushed: Unpushed }) {
   const { locale, messages } = useAppI18n()
   const { unpushedTitle, unpushed: t } = messages.spaces
   const list = new Intl.ListFormat(locale, { type: 'conjunction' })
@@ -126,6 +151,13 @@ function UnpushedWork({ unpushed: { repositories, others } }: { unpushed: Unpush
             {t.others}
             {' — '}
             <span className="font-mono text-[13px]">{others.join(', ')}</span>
+          </li>
+        )}
+        {ignored.length > 0 && (
+          <li>
+            {t.ignored}
+            {' — '}
+            <span className="font-mono text-[13px]">{ignored.join(', ')}</span>
           </li>
         )}
       </ul>

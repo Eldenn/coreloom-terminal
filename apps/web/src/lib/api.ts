@@ -225,6 +225,8 @@ const unpushedOutput = z.object({
     }),
   ),
   others: z.array(z.string()),
+  /** The files that Git ignores, such as `app/.env.local`. */
+  ignored: z.array(z.string()).default([]),
 })
 
 export type Unpushed = z.infer<typeof unpushedOutput>
