@@ -24,7 +24,8 @@ export const PLAYWRIGHT = '1.63.0'
 /** Debian as it was that day, so that the same packages are installed whenever the image is built. */
 const DEBIAN = '20261230T000000Z'
 
-export const WORK_FOLDER = '/home/user/work'
+export const HOME = '/home/user'
+export const WORK_FOLDER = `${HOME}/work`
 export const RESOURCES = {
   cpuCount: 2,
   memoryMB: 4096,

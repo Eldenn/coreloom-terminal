@@ -1,7 +1,7 @@
-import { NotFoundError } from 'e2b'
+import { AuthenticationError, CommandExitError, NotFoundError } from 'e2b'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { type E2b, E2bPlace, PRIVATE_NETWORKS, STAYS_FOR, settingsFrom } from '../src/e2b.ts'
-import { UnknownSpace } from '../src/place.ts'
+import { CommandFailed, UnknownSpace } from '../src/place.ts'
 import { TEMPLATE_NAME } from '../src/template.ts'
 
 const NOW = Date.parse('2026-12-29T06:00:00Z')
@@ -36,6 +36,8 @@ function setUp() {
     resize: vi.fn(async () => {}),
     kill: vi.fn(async () => true),
   }
+  const commands = { run: vi.fn(async () => ({ stdout: 'done\n' })) }
+  const files = { write: vi.fn(async () => {}) }
   const info: Awaited<ReturnType<E2b['getInfo']>> = {
     sandboxId: 'one',
     metadata: OURS,
@@ -45,7 +47,7 @@ function setUp() {
   }
   const e2b = {
     create: vi.fn(async () => ({ sandboxId: 'one' })),
-    connect: vi.fn(async () => ({ pty })),
+    connect: vi.fn(async () => ({ pty, commands, files })),
     list: vi.fn(() => oneOf([info])),
     getInfo: vi.fn(async () => info),
     setTimeout: vi.fn(async (): Promise<void> => {}),
@@ -57,9 +59,9 @@ function setUp() {
   }
   const place = new E2bPlace(
     { apiKey: 'key', apiUrl: 'http://localhost:13000' },
-    { e2b, now: () => NOW },
+    { e2b, now: () => NOW, wait: async () => {} },
   )
-  return { place, e2b, pty, info, terminal, end: () => end }
+  return { place, e2b, pty, commands, files, info, terminal, end: () => end }
 }
 
 let all: ReturnType<typeof setUp>
@@ -103,6 +105,9 @@ test('never touches the sandbox of another app', async () => {
     () => place.attach('one', watcher()),
     () => place.keepRunning('one'),
     () => place.pause('one'),
+    () => place.wake('one'),
+    () => place.run('one', 'ls', { timeout: 1000 }),
+    () => place.writeFile('one', 'file', ''),
     () => place.remove('one'),
   ]) {
     await expect(attempt()).rejects.toThrow(UnknownSpace)
@@ -174,6 +179,65 @@ test('puts off the pause, and starts the space over once E2B refuses to', async 
   await place.keepRunning('one')
   expect(e2b.pause).toHaveBeenCalledTimes(2)
   expect(e2b.connect).toHaveBeenCalledTimes(2)
+})
+
+test('leaves a paused space asleep', async () => {
+  const { place, e2b, info } = all
+  info.state = 'paused'
+  await place.keepRunning('one')
+  expect(e2b.setTimeout).not.toHaveBeenCalled()
+  expect(e2b.connect).not.toHaveBeenCalled()
+})
+
+test('runs a command where the work is, and says what failed', async () => {
+  const { place, commands, files } = all
+  expect(await place.run('one', 'ls', { timeout: 1000 })).toBe('done\n')
+  expect(commands.run).toHaveBeenCalledWith(
+    'ls',
+    expect.objectContaining({
+      cwd: '/home/user/work',
+      timeoutMs: 1000,
+      envs: expect.objectContaining({ GIT_TERMINAL_PROMPT: '0' }),
+    }),
+  )
+  commands.run.mockRejectedValueOnce(
+    new CommandExitError({ exitCode: 128, stdout: '', stderr: 'fatal: no', error: '' }),
+  )
+  const failure = place.run('one', 'git clone', { timeout: 1000 })
+  await expect(failure).rejects.toThrow(CommandFailed)
+  await expect(failure).rejects.toMatchObject({ output: 'fatal: no' })
+
+  await place.writeFile('one', '.git-credentials', 'secret')
+  expect(files.write).toHaveBeenCalledWith('/home/user/.git-credentials', 'secret')
+})
+
+test('tells what keeps E2B from answering', async () => {
+  const { place, e2b } = all
+  for (const [error, trouble] of [
+    [new TypeError('fetch failed'), 'unreachable'],
+    [new AuthenticationError('Unauthorized'), 'key-refused'],
+    [new Error('500: this node cannot allocate 4096 MiB'), 'no-memory'],
+  ] as const) {
+    e2b.create.mockRejectedValue(error)
+    await expect(place.create('Crew')).rejects.toMatchObject({ trouble })
+  }
+  e2b.create.mockRejectedValue(new Error('something else'))
+  await expect(place.create('Crew')).rejects.toThrow('something else')
+})
+
+test('waits for the memory of a space that was just paused', async () => {
+  const { place, e2b } = all
+  const full = new Error('500: Failed to place sandbox: this node cannot allocate 4096 MiB')
+  e2b.connect.mockRejectedValueOnce(full).mockRejectedValueOnce(full)
+  await place.wake('one')
+  expect(e2b.connect).toHaveBeenCalledTimes(3)
+})
+
+test('builds the image once for two spaces made together', async () => {
+  const { place, e2b } = all
+  e2b.templateExists.mockResolvedValue(false)
+  await Promise.all([place.prepare(() => {}), place.prepare(() => {})])
+  expect(e2b.buildTemplate).toHaveBeenCalledTimes(1)
 })
 
 test('builds the image once, and again when the build before had failed', async () => {

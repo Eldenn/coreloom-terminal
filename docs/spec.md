@@ -54,7 +54,7 @@ which git ignores there. A space on several projects starts at that root, a spac
 - E2B stops a sandbox after an hour: Terminal pauses it briefly and starts it over before that.
 - A running space ends with E2B, for example when the machine restarts, and its files are lost with it. A
   paused one comes back whole.
-- 3 spaces run at once to start with. The settings can change it.
+- 3 spaces run at once to start with, for everyone who uses this Terminal. `SPACES_RUNNING_MAX` changes it.
 
 ## Tools and their states
 
@@ -124,6 +124,8 @@ A tool can be wrong, or be misled by what it reads. Its space limits the damage 
 
 - A space reaches the internet, never the network around the machine.
 - E2B keeps the commands it runs in its logs: no secret in a command.
+- The token of a repository goes in a file of the space, and only answers for the address of that
+  repository.
 - Terminal marks its sandboxes, and never touches those of UML.
 - Permissions of Claude Code: ask as usual, or its automatic mode. The mode without any check is not
   offered.

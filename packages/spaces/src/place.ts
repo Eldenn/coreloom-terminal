@@ -31,6 +31,15 @@ export interface Place {
   keepRunning(id: string): Promise<void>
   /** Frees its memory. Its files and what runs in it come back with the next `attach`. */
   pause(id: string): Promise<void>
+  /** Brings back a paused space. Nothing to do when it runs. */
+  wake(id: string): Promise<void>
+  /**
+   * Runs a command of `sh` in the space, awake, from the folder of the work, and returns what it
+   * wrote. Never give it a secret: the place may keep the commands in its logs.
+   */
+  run(id: string, command: string, options: { timeout: number }): Promise<string>
+  /** Writes a file from the home folder of the space. The way in for a secret: not kept in the logs. */
+  writeFile(id: string, path: string, content: string): Promise<void>
   /** Erases the space with its files. */
   remove(id: string): Promise<void>
 }
@@ -40,5 +49,28 @@ export class UnknownSpace extends Error {
   constructor(id: string, options?: ErrorOptions) {
     super(`there is no space "${id}"`, options)
     this.name = 'UnknownSpace'
+  }
+}
+
+export type PlaceTrouble = 'unreachable' | 'key-refused' | 'no-memory'
+
+/** The place itself cannot answer: nothing is wrong with the space. */
+export class PlaceError extends Error {
+  readonly trouble: PlaceTrouble
+
+  constructor(trouble: PlaceTrouble, options?: ErrorOptions) {
+    super(`the place of the spaces cannot answer: ${trouble}`, options)
+    this.name = 'PlaceError'
+    this.trouble = trouble
+  }
+}
+
+export class CommandFailed extends Error {
+  readonly output: string
+
+  constructor(output: string, options?: ErrorOptions) {
+    super('a command failed in the space', options)
+    this.name = 'CommandFailed'
+    this.output = output
   }
 }
