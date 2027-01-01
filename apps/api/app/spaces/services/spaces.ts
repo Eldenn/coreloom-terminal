@@ -80,6 +80,7 @@ export async function createSpace(
         cloned: false,
       })),
     )
+    await space.related('sessions').create({ tool: 'claude_code' })
     return space
   })
   const space = await findSpace(user, id)
@@ -352,11 +353,11 @@ function runBehind(spaceId: number, work: () => Promise<void>): void {
   })
 }
 
-function busy(): Refusal {
+export function busy(): Refusal {
   return new Refusal('space_busy', 'This space cannot do that now')
 }
 
-function refusalFor(error: unknown): unknown {
+export function refusalFor(error: unknown): unknown {
   if (!(error instanceof PlaceError)) return error
   return new Refusal('e2b_unavailable', 'E2B did not answer', { cause: error })
 }

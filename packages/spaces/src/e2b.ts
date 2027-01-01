@@ -20,6 +20,8 @@ import {
   type Place,
   PlaceError,
   type Space,
+  SpaceAsleep,
+  type Terminal,
   UnknownSpace,
   type Watcher,
 } from './place.ts'
@@ -142,7 +144,6 @@ const spaceOf = ({ sandboxId, metadata, state, startedAt }: SandboxState): Space
 
 export class E2bPlace implements Place {
   readonly #connection: ConnectionOpts
-  readonly #program: string
   readonly #e2b: E2b
   readonly #now: () => number
   readonly #wait: (duration: number) => Promise<unknown>
@@ -151,19 +152,16 @@ export class E2bPlace implements Place {
   constructor(
     settings: E2bSettings,
     {
-      program = 'claude',
       e2b = E2B,
       now = Date.now,
       wait = sleep,
     }: {
-      program?: string
       e2b?: E2b
       now?: () => number
       wait?: (duration: number) => Promise<unknown>
     } = {},
   ) {
     this.#connection = settings
-    this.#program = program
     this.#e2b = e2b
     this.#now = now
     this.#wait = wait
@@ -234,8 +232,9 @@ export class E2bPlace implements Place {
     return { id: sandboxId, name, state: 'running', createdAt, ...tagged }
   }
 
-  async attach(id: string, watcher: Watcher): Promise<Attachment> {
-    await this.#own(id)
+  async attach(id: string, shown: Terminal, watcher: Watcher): Promise<Attachment> {
+    // Connecting would wake it up, and take memory that nobody counted.
+    if ((await this.#own(id)).state === 'paused') throw new SpaceAsleep(id)
     const { pty } = await this.#connect(id)
     const { columns: cols, rows, onData, onEnd } = watcher
     let detached = false
@@ -261,7 +260,7 @@ export class E2bPlace implements Place {
       // The connection is gone: `wait` says so to whoever looks.
       write(data).catch(() => {})
     }
-    type(Buffer.from(`${attachCommand(this.#program, WORK_FOLDER)}\n`))
+    type(Buffer.from(`${attachCommand(shown, WORK_FOLDER)}\n`))
     return {
       write: type,
       resize: (size) => pty.resize(terminal.pid, { cols: size.columns, rows: size.rows }),

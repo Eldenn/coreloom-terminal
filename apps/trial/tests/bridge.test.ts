@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events'
-import type { Watcher } from '@coreloom-terminal/spaces'
+import type { Terminal, Watcher } from '@coreloom-terminal/spaces'
 import { expect, test, vi } from 'vitest'
 import { bridge, readSize } from '../src/bridge.ts'
 
@@ -24,7 +24,7 @@ function setUp(attach?: (watcher: Watcher) => void) {
   const watchers: Watcher[] = []
   const terminal = { write: vi.fn(), resize: vi.fn(async () => {}), detach: vi.fn(async () => {}) }
   const place = {
-    attach: async (_id: string, watcher: Watcher) => {
+    attach: async (_id: string, _terminal: Terminal, watcher: Watcher) => {
       watchers.push(watcher)
       attach?.(watcher)
       return terminal

@@ -5,7 +5,13 @@ export type Space = { id: string; name: string; state: SpaceState; createdAt: Da
 
 export type Size = { columns: number; rows: number }
 
-/** One screen on the terminal of a space. Several can look at the same one. */
+/**
+ * One terminal of a space, by its name. Starts `program` the first time, then a shell follows it.
+ * Without a program, it is a shell.
+ */
+export type Terminal = { name: string; program?: string }
+
+/** One screen on a terminal of a space. Several can look at the same one. */
 export type Attachment = {
   write(data: Uint8Array): void
   resize(size: Size): Promise<void>
@@ -26,11 +32,11 @@ export interface Place {
   list(): Promise<Space[]>
   /** With a `tag` of its own, a space is found in `list` even when this answer is lost. */
   create(name: string, options?: { tag?: string }): Promise<Space>
-  /** Wakes the space up if it is paused. */
-  attach(id: string, watcher: Watcher): Promise<Attachment>
+  /** Never wakes a space up: it is `SpaceAsleep` when it is paused. */
+  attach(id: string, terminal: Terminal, watcher: Watcher): Promise<Attachment>
   /** Puts off the moment when the place pauses the space by itself. */
   keepRunning(id: string): Promise<void>
-  /** Frees its memory. Its files and what runs in it come back with the next `attach`. */
+  /** Frees its memory. Its files and what runs in it come back with `wake`. */
   pause(id: string): Promise<void>
   /** Brings back a paused space. Nothing to do when it runs. */
   wake(id: string): Promise<void>
@@ -51,6 +57,14 @@ export class UnknownSpace extends Error {
   constructor(id: string, options?: ErrorOptions) {
     super(`there is no space "${id}"`, options)
     this.name = 'UnknownSpace'
+  }
+}
+
+/** The space is paused, and what was asked needs it awake. */
+export class SpaceAsleep extends Error {
+  constructor(id: string) {
+    super(`the space "${id}" is paused`)
+    this.name = 'SpaceAsleep'
   }
 }
 

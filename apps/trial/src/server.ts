@@ -7,7 +7,7 @@ import { type Place, UnknownSpace } from '@coreloom-terminal/spaces'
 import { WebSocketServer } from 'ws'
 import { bridge } from './bridge.ts'
 
-type Spaces = Pick<Place, 'list' | 'create' | 'attach' | 'pause' | 'remove'>
+type Spaces = Pick<Place, 'list' | 'create' | 'attach' | 'wake' | 'pause' | 'remove'>
 
 const PAGES = path.join(import.meta.dirname, '../dist')
 const TYPES: Record<string, string> = {
@@ -97,7 +97,13 @@ export function createTrial(place: Spaces): Server {
     if (!isAllowed(request, true) || !id || action !== '/terminal') return socket.destroy()
     sockets.handleUpgrade(request, socket, head, (opened) => {
       opened.on('error', () => opened.terminate())
-      bridge(place, id, opened).catch((error: unknown) => {
+      const awake: Pick<Place, 'attach'> = {
+        async attach(...asked) {
+          await place.wake(id)
+          return place.attach(...asked)
+        },
+      }
+      bridge(awake, id, opened).catch((error: unknown) => {
         console.error(error)
         opened.terminate()
       })

@@ -3,16 +3,37 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
-import { CommandFailed, type Place, type Space, UnknownSpace } from '@coreloom-terminal/spaces'
+import {
+  type Attachment,
+  CommandFailed,
+  type Place,
+  type Size,
+  type Space,
+  SpaceAsleep,
+  type Terminal,
+  UnknownSpace,
+  type Watcher,
+} from '@coreloom-terminal/spaces'
 
 const execute = promisify(execFile)
 const GIT_HOST = 'https://git.test'
+
+/** What a page looks at: the test plays the part of the program. */
+export type FakeScreen = {
+  id: string
+  terminal: Terminal
+  watcher: Watcher
+  typed: string
+  size: Size
+  isLeft: boolean
+}
 
 /** Stands in for E2B: a space is a folder, where the commands really run, with the Git of this machine. */
 export class FakePlace implements Place {
   readonly #root: string
   readonly spaces = new Map<string, Space>()
   readonly commands: string[] = []
+  readonly screens: FakeScreen[] = []
   /** What the next call of a method throws, or waits for. */
   readonly before: Partial<Record<keyof Place, () => Promise<void>>> = {}
   #made = 0
@@ -76,8 +97,23 @@ export class FakePlace implements Place {
     return space
   }
 
-  async attach(): Promise<never> {
-    throw new Error('no test looks at a terminal here')
+  async attach(id: string, terminal: Terminal, watcher: Watcher): Promise<Attachment> {
+    await this.#first('attach')
+    if (this.#own(id).state === 'paused') throw new SpaceAsleep(id)
+    const { columns, rows } = watcher
+    const screen = { id, terminal, watcher, typed: '', size: { columns, rows }, isLeft: false }
+    this.screens.push(screen)
+    return {
+      write: (data) => {
+        screen.typed += Buffer.from(data).toString()
+      },
+      resize: async (size) => {
+        screen.size = size
+      },
+      detach: async () => {
+        screen.isLeft = true
+      },
+    }
   }
 
   async wake(id: string): Promise<void> {
@@ -113,6 +149,9 @@ export class FakePlace implements Place {
   async pause(id: string): Promise<void> {
     await this.#first('pause')
     this.#own(id).state = 'paused'
+    for (const screen of this.screens) {
+      if (screen.id === id && !screen.isLeft) screen.watcher.onEnd('lost')
+    }
   }
 
   async remove(id: string): Promise<void> {

@@ -28,6 +28,19 @@ export class RepositorySchema extends BaseModel {
   declare userId: number
 }
 
+export class SessionSchema extends BaseModel {
+  static $columns = ['createdAt', 'id', 'spaceId', 'tool'] as const
+  $columns = SessionSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare spaceId: number
+  @column()
+  declare tool: string
+}
+
 export class SpaceRepositorySchema extends BaseModel {
   static $columns = ['address', 'cloned', 'folder', 'id', 'repositoryId', 'spaceId'] as const
   $columns = SpaceRepositorySchema.$columns

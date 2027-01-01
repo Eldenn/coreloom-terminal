@@ -18,6 +18,7 @@ const place = {
   attach: vi.fn(async () => {
     throw new Error('not in this test')
   }),
+  wake: vi.fn(async (): Promise<void> => {}),
   pause: vi.fn(async (): Promise<void> => {}),
   remove: vi.fn(async (id: string): Promise<void> => {
     throw new UnknownSpace(id)

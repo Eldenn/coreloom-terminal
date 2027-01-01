@@ -7,6 +7,7 @@ const HealthController = () => import('#app/health/controllers/health-controller
 const RepositoriesController = () => import('#app/repositories/controllers/repositories-controller')
 const SessionController = () => import('#app/users/controllers/session-controller')
 
+const SessionsController = () => import('#app/spaces/controllers/sessions-controller')
 const SpacesController = () => import('#app/spaces/controllers/spaces-controller')
 
 // What fits in an integer of PostgreSQL.
@@ -38,10 +39,19 @@ router
     router.post('/:id/pause', [SpacesController, 'pause']).as('pause')
     router.post('/:id/resume', [SpacesController, 'resume']).as('resume')
     router.delete('/:id', [SpacesController, 'destroy']).as('destroy')
+    router.get('/:id/sessions', [SessionsController, 'index']).as('sessions.index')
+    router.post('/:id/sessions', [SessionsController, 'store']).as('sessions.store')
+    router
+      .delete('/:id/sessions/:sessionId', [SessionsController, 'destroy'])
+      .as('sessions.destroy')
+    router
+      .get('/:id/sessions/:sessionId/terminal', [SessionsController, 'terminal'])
+      .as('sessions.terminal')
   })
   .prefix('/api/spaces')
   .as('spaces')
   .where('id', INTEGER)
+  .where('sessionId', INTEGER)
   .use([middleware.session(), middleware.auth(), middleware.signedIn()])
 router.any('/api/*', ({ response }) => response.notFound({ message: 'Not found' }))
 router.any('/auth/*', ({ response }) => response.notFound({ message: 'Not found' }))

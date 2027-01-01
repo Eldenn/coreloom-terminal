@@ -7,6 +7,7 @@ import {
   type Attachment,
   attachCommand,
   type Space,
+  type Terminal,
   TMUX_CONFIG,
   UnknownSpace,
   type Watcher,
@@ -51,10 +52,16 @@ const server = createTrial({
     spaces.set(space.id, { ...space, folder, screens: new Set() })
     return space
   },
-  async attach(id: string, { columns, rows, onData, onEnd }: Watcher): Promise<Attachment> {
+  async wake(id) {
+    find(id).state = 'running'
+  },
+  async attach(
+    id: string,
+    { name }: Terminal,
+    { columns, rows, onData, onEnd }: Watcher,
+  ): Promise<Attachment> {
     const space = find(id)
-    space.state = 'running'
-    const command = `stty cols ${columns} rows ${rows}; ${attachCommand('echo welcome', space.folder)}`
+    const command = `stty cols ${columns} rows ${rows}; ${attachCommand({ name, program: 'echo welcome' }, space.folder)}`
     const screen = spawn('script', ['--quiet', '--command', command, '/dev/null'], {
       env: environment(space),
     })
