@@ -1,3 +1,4 @@
+import { inspect } from 'node:util'
 import { AuthenticationError, CommandExitError, NotFoundError } from 'e2b'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { type E2b, E2bPlace, PRIVATE_NETWORKS, STAYS_FOR, settingsFrom } from '../src/e2b.ts'
@@ -6,6 +7,8 @@ import { TEMPLATE_NAME } from '../src/template.ts'
 
 const NOW = Date.parse('2026-12-29T06:00:00Z')
 const OURS = { app: 'coreloom-terminal', name: 'Crew', createdAt: '2026-12-28T10:00:00.000Z' }
+
+type Output = { onStdout(data: string): void; onStderr(data: string): void }
 
 const oneOf = <Item>(items: Item[]) => {
   let hasNext = true
@@ -36,7 +39,14 @@ function setUp() {
     resize: vi.fn(async () => {}),
     kill: vi.fn(async () => true),
   }
-  const commands = { run: vi.fn(async () => ({ stdout: 'done\n' })) }
+  const command = { wait: vi.fn(async (): Promise<unknown> => ({})), kill: vi.fn(async () => true) }
+  const commands = {
+    run: vi.fn(async (_command: string, { onStdout }: Output) => {
+      onStdout('do')
+      onStdout('ne\n')
+      return command
+    }),
+  }
   const files = { write: vi.fn(async () => {}) }
   const info: Awaited<ReturnType<E2b['getInfo']>> = {
     sandboxId: 'one',
@@ -61,7 +71,7 @@ function setUp() {
     { apiKey: 'key', apiUrl: 'http://localhost:13000' },
     { e2b, now: () => NOW, wait: async () => {} },
   )
-  return { place, e2b, pty, commands, files, info, terminal, end: () => end }
+  return { place, e2b, pty, command, commands, files, info, terminal, end: () => end }
 }
 
 let all: ReturnType<typeof setUp>
@@ -84,6 +94,20 @@ test('a space pauses by itself, keeps its name, and cannot reach the local netwo
       metadata: expect.objectContaining({ app: 'coreloom-terminal', name: 'Crew' }),
     }),
   )
+})
+
+test('a space is found by its tag', async () => {
+  const { place, e2b, info } = all
+  expect(await place.create('Crew', { tag: 'terminal/crew-a1' })).toHaveProperty(
+    'tag',
+    'terminal/crew-a1',
+  )
+  expect(e2b.create).toHaveBeenCalledWith(
+    TEMPLATE_NAME,
+    expect.objectContaining({ metadata: expect.objectContaining({ tag: 'terminal/crew-a1' }) }),
+  )
+  info.metadata = { ...OURS, tag: 'terminal/crew-a1' }
+  expect(await place.list()).toMatchObject([{ id: 'one', tag: 'terminal/crew-a1' }])
 })
 
 test('lists its own spaces only, with the date they were made', async () => {
@@ -190,25 +214,53 @@ test('leaves a paused space asleep', async () => {
 })
 
 test('runs a command where the work is, and says what failed', async () => {
-  const { place, commands, files } = all
+  const { place, command, commands, files } = all
   expect(await place.run('one', 'ls', { timeout: 1000 })).toBe('done\n')
   expect(commands.run).toHaveBeenCalledWith(
     'ls',
     expect.objectContaining({
+      background: true,
+      retainOutput: false,
       cwd: '/home/user/work',
       timeoutMs: 1000,
       envs: expect.objectContaining({ GIT_TERMINAL_PROMPT: '0' }),
     }),
   )
-  commands.run.mockRejectedValueOnce(
-    new CommandExitError({ exitCode: 128, stdout: '', stderr: 'fatal: no', error: '' }),
+  commands.run.mockImplementationOnce(async (_command, { onStderr }) => {
+    onStderr('fatal: ')
+    onStderr('no')
+    return command
+  })
+  command.wait.mockRejectedValueOnce(
+    new CommandExitError({ exitCode: 128, stdout: undefined, stderr: undefined, error: '128' }),
   )
-  const failure = place.run('one', 'git clone', { timeout: 1000 })
-  await expect(failure).rejects.toThrow(CommandFailed)
-  await expect(failure).rejects.toMatchObject({ output: 'fatal: no' })
+  const failure = await place.run('one', 'git clone', { timeout: 1000 }).catch((error) => error)
+  expect(failure).toBeInstanceOf(CommandFailed)
+  expect(failure.output).toBe('fatal: no')
+  // What a command says may hold anything: it stays out of the logs.
+  expect(Object.keys(failure)).not.toContain('output')
+  expect(inspect(failure, { depth: null, showHidden: true })).not.toContain('fatal: no')
 
   await place.writeFile('one', '.git-credentials', 'secret')
   expect(files.write).toHaveBeenCalledWith('/home/user/.git-credentials', 'secret')
+})
+
+test('stops a command that writes without end', async () => {
+  const { place, command, commands } = all
+  const half = 'x'.repeat(600_000)
+  commands.run.mockImplementationOnce(async (_command, { onStdout, onStderr }) => {
+    // As E2B does, what a listener throws comes out of `wait`.
+    command.wait.mockImplementationOnce(async () => {
+      onStdout(half)
+      onStderr(half)
+    })
+    return command
+  })
+  const failure = await place.run('one', 'yes', { timeout: 1000 }).catch((error) => error)
+  expect(failure).toBeInstanceOf(Error)
+  expect(failure).not.toBeInstanceOf(CommandFailed)
+  expect(failure.message).toMatch(/wrote too much/)
+  expect(command.kill).toHaveBeenCalledTimes(1)
 })
 
 test('tells what keeps E2B from answering', async () => {

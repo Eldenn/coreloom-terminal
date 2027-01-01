@@ -58,13 +58,19 @@ export class FakePlace implements Place {
 
   async list(): Promise<Space[]> {
     await this.#first('list')
-    return [...this.spaces.values()]
+    return [...this.spaces.values()].map((space) => ({ ...space }))
   }
 
-  async create(name: string): Promise<Space> {
+  async create(name: string, { tag }: { tag?: string } = {}): Promise<Space> {
     await this.#first('create')
     this.#made += 1
-    const space: Space = { id: `box-${this.#made}`, name, state: 'running', createdAt: new Date() }
+    const space: Space = {
+      id: `box-${this.#made}`,
+      name,
+      state: 'running',
+      createdAt: new Date(),
+      ...(tag !== undefined && { tag }),
+    }
     await mkdir(path.join(this.home(space.id), 'work'), { recursive: true })
     this.spaces.set(space.id, space)
     return space
@@ -93,7 +99,7 @@ export class FakePlace implements Place {
 
   async writeFile(id: string, name: string, content: string): Promise<void> {
     await this.#first('writeFile')
-    this.#own(id)
+    this.#own(id).state = 'running'
     const file = path.join(this.home(id), name)
     await mkdir(path.dirname(file), { recursive: true })
     await writeFile(file, content)
