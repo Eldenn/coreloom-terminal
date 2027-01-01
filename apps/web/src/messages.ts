@@ -6,6 +6,7 @@ const en = {
   language: 'Language',
   menu: 'Menu',
   goTo: 'Go to',
+  actions: 'Actions',
   /** For someone whose account has neither a name nor an email. */
   nameless: 'My account',
   version: (version: string) => `Version ${version}`,
@@ -28,6 +29,74 @@ const en = {
     title: 'Spaces',
     emptyTitle: 'No spaces yet',
     emptyDescription: 'A space is a small machine of its own, where one agent works.',
+    new: 'New space',
+    room: (taken: number, limit: number) =>
+      `${taken} of ${limit} running, with 4 GB of memory each. A paused space takes none.`,
+    noRepository: 'No repository',
+    states: {
+      creating: 'Creating',
+      running: 'Running',
+      pausing: 'Pausing',
+      paused: 'Paused',
+      resuming: 'Resuming',
+      deleting: 'Deleting',
+      failed: 'Not created',
+      lost: 'Lost',
+    },
+    steps: {
+      image: 'Preparing the image. The first time takes a few minutes: you can leave this page.',
+      start: 'Starting the machine',
+    },
+    cloning: (folder: string) => `Cloning ${folder}`,
+    pausingHint: 'Its memory is being saved. This can take up to 20 seconds.',
+    lostHint:
+      'E2B no longer has this space, nor its files. It happens when E2B stops while it runs.',
+    failures: {
+      e2b_unreachable: 'E2B did not answer. Check that it is running, then start again.',
+      e2b_key_refused: 'E2B refused the key of Terminal. Check E2B_API_KEY, then restart Terminal.',
+      no_memory:
+        'E2B has no memory left. Pause another space, or close what uses E2B, then start again.',
+      token_refused:
+        'The platform refused the token. Replace it in Repositories, then start again.',
+      clone_failed:
+        'A repository could not be cloned. Check that it still exists, then start again.',
+      interrupted: 'Terminal stopped while it was creating it. Delete it, then create another one.',
+      unexpected: 'Something went wrong. Start again: the logs of Terminal say more.',
+    },
+    pause: 'Pause',
+    pauseOf: (name: string) => `Pause ${name}`,
+    resume: 'Resume',
+    resumeOf: (name: string) => `Resume ${name}`,
+    delete: 'Delete',
+    deleteOf: (name: string) => `Delete ${name}`,
+    deleteTitle: (name: string) => `Delete ${name}?`,
+    deleteDescription:
+      'Its machine and its files are erased. What was pushed stays on the platform. Terminal first checks that everything was.',
+    checking: 'Checking…',
+    deleteAnyway: 'Delete anyway',
+    unpushedTitle: 'This was not pushed, and would be lost:',
+    unpushed: {
+      changes: (count: number) => (count === 1 ? '1 changed file' : `${count} changed files`),
+      commits: (count: number) => (count === 1 ? '1 commit' : `${count} commits`),
+      stashes: (count: number) => (count === 1 ? '1 stash' : `${count} stashes`),
+      others: 'Outside the repositories',
+    },
+    name: 'Name',
+    nameHint: 'What the agent will do there. The branch takes its name from it.',
+    nameWrong: 'Give a name of 1 to 100 characters.',
+    repositories: 'Repositories',
+    repositoriesHint: 'The space has its own copy of each, on a branch of its own.',
+    noRepositories: 'None yet. Without one, the space starts empty.',
+    addRepository: 'Add another repository',
+    summary: 'What you get',
+    memory: 'Memory',
+    memoryValue: '4 GB while it runs',
+    after: 'Running afterwards',
+    afterValue: (count: number, limit: number) => `${count} of ${limit}`,
+    network: 'Network',
+    networkValue: 'Internet, but not your local network',
+    create: 'Create the space',
+    creating: 'Creating…',
   },
   repositories: {
     title: 'Repositories',
@@ -96,6 +165,14 @@ const en = {
     platform_unreachable:
       'The platform did not answer. Check the address and that the platform is running, then try again.',
     platform_busy: 'The platform received too many requests. Wait a few minutes, then try again.',
+    space_busy: 'This space is already doing something. Wait until it is done, then try again.',
+    spaces_limit: 'As many spaces run as this machine allows. Pause one, then try again.',
+    space_unpushed: 'Some of the work in this space was not pushed.',
+    space_unchecked:
+      'Terminal could not check what was not pushed. If you delete this space, work may be lost.',
+    e2b_unavailable: 'E2B did not answer. Check that it is running, then try again.',
+    spaces_unavailable:
+      'Terminal does not know your E2B yet. Set E2B_API_KEY, as its README explains, then restart Terminal.',
     unknown: 'Coreloom Terminal did not answer as expected. Wait a moment, then try again.',
   },
   settings: {
@@ -128,6 +205,7 @@ const fr: Messages = {
   language: 'Langue',
   menu: 'Menu',
   goTo: 'Aller à',
+  actions: 'Actions',
   nameless: 'Mon compte',
   version: (version) => `Version ${version}`,
   signIn: {
@@ -149,6 +227,76 @@ const fr: Messages = {
     title: 'Espaces',
     emptyTitle: 'Aucun espace pour l’instant',
     emptyDescription: 'Un espace est une petite machine à part, où travaille un agent.',
+    new: 'Nouvel espace',
+    room: (taken, limit) =>
+      `${taken} sur ${limit} en marche, avec 4 Go de mémoire chacun. Un espace en pause n’en prend pas.`,
+    noRepository: 'Aucun dépôt',
+    states: {
+      creating: 'En création',
+      running: 'En marche',
+      pausing: 'Mise en pause',
+      paused: 'En pause',
+      resuming: 'Reprise',
+      deleting: 'Suppression',
+      failed: 'Non créé',
+      lost: 'Perdu',
+    },
+    steps: {
+      image:
+        'Préparation de l’image. La première fois prend quelques minutes : vous pouvez quitter cette page.',
+      start: 'Démarrage de la machine',
+    },
+    cloning: (folder) => `Clonage de ${folder}`,
+    pausingHint: 'Sa mémoire est en cours de sauvegarde. Cela peut prendre jusqu’à 20 secondes.',
+    lostHint:
+      'E2B n’a plus cet espace, ni ses fichiers. Cela arrive quand E2B s’arrête alors que l’espace est en marche.',
+    failures: {
+      e2b_unreachable: 'E2B n’a pas répondu. Vérifiez qu’il est en marche, puis recommencez.',
+      e2b_key_refused:
+        'E2B a refusé la clé de Terminal. Vérifiez E2B_API_KEY, puis redémarrez Terminal.',
+      no_memory:
+        'E2B n’a plus de mémoire. Mettez un autre espace en pause, ou fermez ce qui utilise E2B, puis recommencez.',
+      token_refused: 'La plateforme a refusé le jeton. Remplacez-le dans Dépôts, puis recommencez.',
+      clone_failed:
+        'Un dépôt n’a pas pu être cloné. Vérifiez qu’il existe toujours, puis recommencez.',
+      interrupted:
+        'Terminal s’est arrêté pendant sa création. Supprimez-le, puis créez-en un autre.',
+      unexpected: 'Quelque chose a échoué. Recommencez : les journaux de Terminal en disent plus.',
+    },
+    pause: 'Mettre en pause',
+    pauseOf: (name) => `Mettre ${name} en pause`,
+    resume: 'Reprendre',
+    resumeOf: (name) => `Reprendre ${name}`,
+    delete: 'Supprimer',
+    deleteOf: (name) => `Supprimer ${name}`,
+    deleteTitle: (name) => `Supprimer ${name} ?`,
+    deleteDescription:
+      'Sa machine et ses fichiers sont effacés. Ce qui a été poussé reste sur la plateforme. Terminal vérifie d’abord que tout l’a été.',
+    checking: 'Vérification…',
+    deleteAnyway: 'Supprimer quand même',
+    unpushedTitle: 'Ceci n’a pas été poussé, et serait perdu :',
+    unpushed: {
+      changes: (count) => (count > 1 ? `${count} fichiers modifiés` : `${count} fichier modifié`),
+      commits: (count) => (count > 1 ? `${count} commits` : `${count} commit`),
+      stashes: (count) => (count > 1 ? `${count} remises` : `${count} remise`),
+      others: 'En dehors des dépôts',
+    },
+    name: 'Nom',
+    nameHint: 'Ce que l’agent y fera. La branche en reprend le nom.',
+    nameWrong: 'Donnez un nom de 1 à 100 caractères.',
+    repositories: 'Dépôts',
+    repositoriesHint: 'L’espace a sa propre copie de chacun, sur une branche à lui.',
+    noRepositories: 'Aucun pour l’instant. Sans dépôt, l’espace démarre vide.',
+    addRepository: 'Ajouter un autre dépôt',
+    summary: 'Ce que vous obtenez',
+    memory: 'Mémoire',
+    memoryValue: '4 Go quand il est en marche',
+    after: 'En marche ensuite',
+    afterValue: (count, limit) => `${count} sur ${limit}`,
+    network: 'Réseau',
+    networkValue: 'Internet, mais pas votre réseau local',
+    create: 'Créer l’espace',
+    creating: 'Création…',
   },
   repositories: {
     title: 'Dépôts',
@@ -220,6 +368,15 @@ const fr: Messages = {
       'La plateforme n’a pas répondu. Vérifiez l’adresse et que la plateforme fonctionne, puis réessayez.',
     platform_busy:
       'La plateforme a reçu trop de demandes. Attendez quelques minutes, puis réessayez.',
+    space_busy: 'Cet espace est déjà occupé. Attendez qu’il ait fini, puis réessayez.',
+    spaces_limit:
+      'Il y a autant d’espaces en marche que cette machine le permet. Mettez-en un en pause, puis réessayez.',
+    space_unpushed: 'Une partie du travail de cet espace n’a pas été poussée.',
+    space_unchecked:
+      'Terminal n’a pas pu vérifier ce qui n’a pas été poussé. En supprimant cet espace, du travail peut être perdu.',
+    e2b_unavailable: 'E2B n’a pas répondu. Vérifiez qu’il est en marche, puis réessayez.',
+    spaces_unavailable:
+      'Terminal ne connaît pas encore votre E2B. Renseignez E2B_API_KEY, comme l’explique son README, puis redémarrez Terminal.',
     unknown: 'Coreloom Terminal n’a pas répondu comme prévu. Attendez un instant, puis réessayez.',
   },
   settings: {
