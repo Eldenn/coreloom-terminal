@@ -20,6 +20,11 @@ const STATUS = {
   space_unchecked: 409,
   e2b_unavailable: 502,
   spaces_unavailable: 503,
+  // With the number in `details`.
+  shells_limit: 409,
+  // The one of the agent lives as long as its space.
+  session_kept: 409,
+  terminals_busy: 503,
 } as const
 
 export type RefusalCode = keyof typeof STATUS

@@ -17,7 +17,7 @@ export default defineConfig({
     strictPort: true,
     // `changeOrigin: false`: the API compares the address of the page with the one it is asked at.
     proxy: {
-      '/api': { target: 'http://localhost:3335', changeOrigin: false },
+      '/api': { target: 'http://localhost:3335', changeOrigin: false, ws: true },
       '/auth': { target: 'http://localhost:3335', changeOrigin: false },
     },
   },

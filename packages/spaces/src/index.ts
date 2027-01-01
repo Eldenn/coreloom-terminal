@@ -8,8 +8,10 @@ export {
   type PlaceTrouble,
   type Size,
   type Space,
+  SpaceAsleep,
   type SpaceState,
+  type Terminal,
   UnknownSpace,
   type Watcher,
 } from './place.ts'
-export { attachCommand, SESSION, TMUX_CONFIG } from './session.ts'
+export { attachCommand, endCommand, TMUX_CONFIG } from './session.ts'

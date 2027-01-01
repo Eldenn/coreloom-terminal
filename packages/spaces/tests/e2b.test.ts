@@ -2,9 +2,10 @@ import { inspect } from 'node:util'
 import { AuthenticationError, CommandExitError, NotFoundError } from 'e2b'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { type E2b, E2bPlace, PRIVATE_NETWORKS, STAYS_FOR, settingsFrom } from '../src/e2b.ts'
-import { CommandFailed, UnknownSpace } from '../src/place.ts'
+import { CommandFailed, SpaceAsleep, UnknownSpace } from '../src/place.ts'
 import { TEMPLATE_NAME } from '../src/template.ts'
 
+const AGENT = { name: 'agent', program: 'claude' }
 const NOW = Date.parse('2026-12-29T06:00:00Z')
 const OURS = { app: 'coreloom-terminal', name: 'Crew', createdAt: '2026-12-28T10:00:00.000Z' }
 
@@ -126,7 +127,7 @@ test('never touches the sandbox of another app', async () => {
   const { place, e2b, info } = all
   info.metadata = { app: 'coreloom-uml' }
   for (const attempt of [
-    () => place.attach('one', watcher()),
+    () => place.attach('one', AGENT, watcher()),
     () => place.keepRunning('one'),
     () => place.pause('one'),
     () => place.wake('one'),
@@ -144,12 +145,12 @@ test('never touches the sandbox of another app', async () => {
 test('says when a space is gone', async () => {
   const { place, e2b } = all
   e2b.getInfo.mockRejectedValue(new NotFoundError('gone'))
-  await expect(place.attach('one', watcher())).rejects.toThrow(UnknownSpace)
+  await expect(place.attach('one', AGENT, watcher())).rejects.toThrow(UnknownSpace)
 })
 
 test('opens the terminal, sends what is typed in order, and leaves it running', async () => {
   const { place, pty } = all
-  const attachment = await place.attach('one', watcher())
+  const attachment = await place.attach('one', AGENT, watcher())
   expect(pty.create).toHaveBeenCalledWith(
     expect.objectContaining({ cols: 100, rows: 30, timeoutMs: 0 }),
   )
@@ -166,20 +167,27 @@ test('opens the terminal, sends what is typed in order, and leaves it running', 
   expect(pty.kill).toHaveBeenCalledWith(7)
 })
 
+test('does not wake a paused space up to show its terminal', async () => {
+  const { place, e2b, info } = all
+  info.state = 'paused'
+  await expect(place.attach('one', AGENT, watcher())).rejects.toThrow(SpaceAsleep)
+  expect(e2b.connect).not.toHaveBeenCalled()
+})
+
 test('tells a lost connection from a terminal that ended', async () => {
   const lost = watcher()
-  await all.place.attach('one', lost)
+  await all.place.attach('one', AGENT, lost)
   all.end()?.reject(new Error('the stream was cut'))
   await vi.waitFor(() => expect(lost.onEnd).toHaveBeenCalledExactlyOnceWith('lost'))
 
   const closed = watcher()
-  await all.place.attach('one', closed)
+  await all.place.attach('one', AGENT, closed)
   all.terminal.exitCode = 1
   all.end()?.reject(new Error('exit status 1'))
   await vi.waitFor(() => expect(closed.onEnd).toHaveBeenCalledExactlyOnceWith('closed'))
 
   const left = watcher()
-  const attachment = await all.place.attach('one', left)
+  const attachment = await all.place.attach('one', AGENT, left)
   await attachment.detach()
   all.end()?.reject(new Error('killed'))
   await new Promise((resolve) => setTimeout(resolve))

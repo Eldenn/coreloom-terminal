@@ -3,6 +3,7 @@
 import type { Attachment, Place, Size } from '@coreloom-terminal/spaces'
 
 const LARGEST = 1_000
+const AGENT = { name: 'agent', program: 'claude' }
 
 /** What the browser says: only the size of its screen. Anything else is `undefined`. */
 export function readSize(text: string): Size | undefined {
@@ -59,7 +60,7 @@ export async function bridge(
   for (let attempt = 0; isOpen(); attempt += 1) {
     try {
       const ended = Promise.withResolvers<'closed' | 'lost'>()
-      attachment = await place.attach(id, {
+      attachment = await place.attach(id, AGENT, {
         ...size,
         onData: (data) => {
           if (isOpen()) socket.send(data)

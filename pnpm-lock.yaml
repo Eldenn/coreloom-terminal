@@ -50,6 +50,9 @@ importers:
       reflect-metadata:
         specifier: 0.2.2
         version: 0.2.2
+      ws:
+        specifier: 8.23.1
+        version: 8.23.1
     devDependencies:
       '@adonisjs/assembler':
         specifier: 8.6.2
@@ -81,6 +84,9 @@ importers:
       '@types/node':
         specifier: 26.6.11
         version: 26.6.11
+      '@types/ws':
+        specifier: 8.18.2
+        version: 8.18.2
       hot-hook:
         specifier: 1.0.0
         version: 1.0.0

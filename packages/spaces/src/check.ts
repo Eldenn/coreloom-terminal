@@ -3,15 +3,16 @@
 import { createServer } from 'node:http'
 import { networkInterfaces } from 'node:os'
 import { E2bPlace, settingsFrom } from './e2b.ts'
-import type { Attachment } from './place.ts'
+import type { Attachment, Terminal } from './place.ts'
+import { endCommand } from './session.ts'
 import { PLAYWRIGHT, RESOURCES } from './template.ts'
 
-const place = new E2bPlace(settingsFrom(process.env), { program: 'bash' })
+const place = new E2bPlace(settingsFrom(process.env))
 const wait = (duration: number) => new Promise((resolve) => setTimeout(resolve, duration))
 
-async function look(id: string) {
+async function look(id: string, terminal: Terminal = { name: 'agent', program: 'bash' }) {
   let shown = ''
-  const attachment: Attachment = await place.attach(id, {
+  const attachment: Attachment = await place.attach(id, terminal, {
     columns: 120,
     rows: 40,
     onData: (data) => {
@@ -72,8 +73,21 @@ try {
     await screen.leave()
     return undefined
   })
+  await step('a shell opens beside it, and ends alone', async () => {
+    const shell = { name: 'shell-1' }
+    const screen = await look(id, shell)
+    screen.type('echo "<$KEPT-$((1 + 1))>"')
+    await screen.see(/<-2>/)
+    await place.run(id, endCommand(shell.name), { timeout: 10_000 })
+    await screen.see(/\[closed\]/)
+    const agent = await look(id)
+    await agent.see(/<still-42>/)
+    await agent.leave()
+    return undefined
+  })
   await step('it goes on after a pause', async () => {
     await place.pause(id)
+    await place.wake(id)
     const screen = await look(id)
     screen.type('echo "again:$KEPT"')
     await screen.see(/again:still-42/)

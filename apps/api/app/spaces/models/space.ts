@@ -1,5 +1,6 @@
 import { column, hasMany } from '@adonisjs/lucid/orm'
 import type { HasMany } from '@adonisjs/lucid/types/relations'
+import Session from '#app/spaces/models/session'
 import SpaceRepository from '#app/spaces/models/space-repository'
 import { SpaceSchema } from '#database/schema'
 
@@ -37,4 +38,7 @@ export default class Space extends SpaceSchema {
 
   @hasMany(() => SpaceRepository)
   declare repositories: HasMany<typeof SpaceRepository>
+
+  @hasMany(() => Session)
+  declare sessions: HasMany<typeof Session>
 }
