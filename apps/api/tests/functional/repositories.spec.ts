@@ -36,7 +36,13 @@ test.group('Repositories', (group) => {
     const added = await add(ada, address)
     assert.equal(added.status, 201)
     const saved = await Repository.firstOrFail()
-    const repository = { id: saved.id, platform: 'gitlab', address, mainBranch: 'release/2.x' }
+    const repository = {
+      id: saved.id,
+      platform: 'gitlab',
+      address,
+      mainBranch: 'release/2.x',
+      tokenCheckedAt: saved.updatedAt.toJSDate().toISOString(),
+    }
     assert.deepEqual(added.body, { repository })
     assert.deepEqual((await ada.call('GET', PATH)).body, { repositories: [repository] })
     assert.deepEqual(git.requests, [
@@ -235,13 +241,17 @@ test.group('Repositories', (group) => {
     assert.containSubset(refused.body, { code: 'token_refused' })
     assert.equal((await Repository.firstOrFail()).encryptedToken, before.encryptedToken)
 
+    const longAgo = new Date('2026-01-02T03:04:05Z')
+    await Repository.query().update({ updatedAt: longAgo })
     git.token = 'glpat-new'
     git.add('team/app', { branch: 'trunk' })
     const { status, body } = await ada.call('PUT', path, { token: git.token })
     assert.equal(status, 200)
+    const { encryptedToken, updatedAt } = await Repository.firstOrFail()
+    assert.isAbove(updatedAt.toMillis(), longAgo.getTime())
+    const tokenCheckedAt = updatedAt.toJSDate().toISOString()
     const repository = { id: before.id, platform: 'gitlab', address, mainBranch: 'trunk' }
-    assert.deepEqual(body, { repository })
-    const { encryptedToken } = await Repository.firstOrFail()
+    assert.deepEqual(body, { repository: { ...repository, tokenCheckedAt } })
     assert.equal(encryption.decrypt(encryptedToken, 'repository-token'), 'glpat-new')
   })
 

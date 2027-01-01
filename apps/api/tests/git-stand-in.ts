@@ -1,5 +1,6 @@
 import { once } from 'node:events'
-import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
+import { createServer as createSecureServer } from 'node:https'
 
 type FakeRepository = { branch: string | null; canPush: boolean }
 export type Answer = (response: ServerResponse) => void
@@ -17,14 +18,23 @@ export class FakeGit {
   readonly requests: string[] = []
   /** Given instead of the answer to the requests that match. */
   failure: { matches: RegExp; answer: Answer } | undefined
-  readonly #server = createServer((request, response) => this.#answer(request, response))
+  readonly #scheme: 'http' | 'https'
+  readonly #server: Server
+
+  /** With a certificate for `localhost`, it speaks HTTPS: an installed Terminal asks for it. */
+  constructor(tls?: { key: string; cert: string }) {
+    const answer = (request: IncomingMessage, response: ServerResponse) =>
+      this.#answer(request, response)
+    this.#scheme = tls ? 'https' : 'http'
+    this.#server = tls ? createSecureServer(tls, answer) : createServer(answer)
+  }
 
   async start(): Promise<this> {
     this.#server.listen(0, 'localhost')
     await once(this.#server, 'listening')
     const address = this.#server.address()
     if (address === null || typeof address === 'string') throw new Error('No port')
-    this.url = `http://localhost:${address.port}`
+    this.url = `${this.#scheme}://localhost:${address.port}`
     return this
   }
 

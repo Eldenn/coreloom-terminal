@@ -1,10 +1,24 @@
+import type { ReactNode } from 'react'
 import { PageHeader } from '@/components/app-shell'
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/components/ui/empty'
 import { useAppI18n } from '@/lib/app-i18n'
 import { SCREENS } from '@/lib/screens'
 
-/** A main screen that has nothing to show yet. */
-export function EmptyScreen({ name }: { name: (typeof SCREENS)[number]['name'] }) {
+/** A main screen that has nothing to show yet, with what to do about it. */
+export function EmptyScreen({
+  name,
+  children,
+}: {
+  name: (typeof SCREENS)[number]['name']
+  children?: ReactNode
+}) {
   const t = useAppI18n().messages[name]
   const Icon = SCREENS.find((screen) => screen.name === name)?.icon
   return (
@@ -18,6 +32,7 @@ export function EmptyScreen({ name }: { name: (typeof SCREENS)[number]['name'] }
           </EmptyTitle>
           <EmptyDescription>{t.emptyDescription}</EmptyDescription>
         </EmptyHeader>
+        {children && <EmptyContent>{children}</EmptyContent>}
       </Empty>
     </>
   )
